@@ -67,6 +67,7 @@ window.GRADUATION_CONFIG = {
   //  Khi người được mời gửi lời chúc sau, tên sẽ tự động ghép thêm " - lời chúc".)
   invitedGuests: [],
 
-  // Thời gian xuất hiện lại của mỗi người trên dải chữ mờ (giây, mặc định 10s)
-  wishMarqueeRepeatSec: 10,
+  // Thời gian chờ ngẫu nhiên (giây) để mỗi người xuất hiện trở lại sau khi trôi hết màn hình (4 - 6 giây)
+  wishMarqueeRepeatMinSec: 4,
+  wishMarqueeRepeatMaxSec: 6,
 };

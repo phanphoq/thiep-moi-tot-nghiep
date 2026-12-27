@@ -2171,6 +2171,26 @@ select.field-control {
   background: #f8fafc;
 }
 
+/* RSVP Spreadsheet Quick Card */
+.sheet-desc {
+  margin: 0 0 14px;
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: var(--uth-text-muted);
+}
+
+.sheet-actions {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+}
+
+@media (min-width: 520px) {
+  .sheet-actions {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
 /* History Section */
 .history-badge {
   display: inline-flex;

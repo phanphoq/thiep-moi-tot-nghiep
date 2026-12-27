@@ -1098,10 +1098,14 @@
     { opacity: "0.76", blur: "0.6px", speed: 1.08 },
   ];
 
-  function getMarqueeRepeatMs() {
-    const sec = Number(config.wishMarqueeRepeatSec);
-    const validSec = Number.isFinite(sec) && sec >= 4 ? sec : 10;
-    return Math.round(validSec * 1000);
+  function getRandomMarqueeRepeatMs() {
+    const rawMin = Number(config.wishMarqueeRepeatMinSec);
+    const rawMax = Number(config.wishMarqueeRepeatMaxSec);
+    const minSec = Number.isFinite(rawMin) && rawMin >= 1 ? rawMin : 4;
+    const maxSec =
+      Number.isFinite(rawMax) && rawMax >= minSec ? rawMax : Math.max(6, minSec);
+    const randomSec = minSec + Math.random() * (maxSec - minSec);
+    return Math.round(randomSec * 1000);
   }
 
   function readJsonArrayFromStorage(storageKey) {
@@ -1285,7 +1289,7 @@
     }
     if (candidates.length === 0) return -1;
 
-    // Ưu tiên làn khác lần gần nhất của chính người đó và khác làn vừa thả
+    // Chọn ngẫu nhiên đều trên cả 5 dòng, tránh trùng dòng vừa thả & dòng trước của chính người đó
     const preferred = candidates.filter(
       (idx) => idx !== entry.lastLane && idx !== marqueeLastLane
     );
@@ -1294,7 +1298,7 @@
         ? preferred
         : candidates.filter((idx) => idx !== marqueeLastLane);
     const list = pool.length > 0 ? pool : candidates;
-    return list[0];
+    return list[Math.floor(Math.random() * list.length)];
   }
 
   function launchFloatingEntry(entry, laneIdx, now) {
@@ -1314,7 +1318,7 @@
       MARQUEE_LANE_PROFILES[laneIdx % MARQUEE_LANE_PROFILES.length];
     const baseMs = Math.max(8500, Math.min(12500, (totalTravel / 96) * 1000));
     const durationMs = Math.round(baseMs * profile.speed);
-    const repeatMs = getMarqueeRepeatMs();
+    const repeatDelayMs = getRandomMarqueeRepeatMs();
 
     const itemEl = document.createElement("span");
     itemEl.className = "wish-float-item";
@@ -1324,7 +1328,7 @@
 
     entry.activeEl = itemEl;
     entry.lastLane = laneIdx;
-    entry.nextEligibleAt = now + Math.max(repeatMs, durationMs + 500);
+    entry.nextEligibleAt = now + durationMs + repeatDelayMs;
     marqueeLastLane = laneIdx;
 
     const clearanceMs = Math.round(
@@ -1332,7 +1336,10 @@
     );
     marqueeLaneFreeAt[laneIdx] = now + Math.max(1200, clearanceMs);
 
-    const staggerMs = marqueePool.size <= 4 ? 2200 : 1300;
+    const staggerMs =
+      marqueePool.size <= 3
+        ? 1600 + Math.round(Math.random() * 700)
+        : 900 + Math.round(Math.random() * 600);
     marqueeNextGlobalLaunchAt = now + staggerMs;
 
     function finishEntry() {
@@ -1342,6 +1349,7 @@
       }
       if (entry.activeEl === itemEl) {
         entry.activeEl = null;
+        entry.nextEligibleAt = Date.now() + getRandomMarqueeRepeatMs();
       }
       if (itemEl.parentNode) {
         itemEl.parentNode.removeChild(itemEl);
@@ -1409,8 +1417,7 @@
       return;
     }
 
-    const desiredLanes = marqueePool.size >= 5 ? 5 : 4;
-    ensureMarqueeLanes(desiredLanes);
+    ensureMarqueeLanes(5);
     revealVisibleBlocks();
 
     if (immediateTick) {
