@@ -32,6 +32,7 @@ window.GRADUATION_CONFIG = {
     "Trường ĐH Giao thông Vận tải TP.HCM (Cơ sở 1), Số 2 Võ Oanh, P.25, Q. Bình Thạnh, TP.HCM",
   mapsQuery:
     "Trường Đại học Giao thông Vận tải TP.HCM Cơ sở 1, Số 2 Võ Oanh, Phường 25, Bình Thạnh, Thành phố Hồ Chí Minh",
+  mapsUrl: "https://maps.app.goo.gl/3U9deMqnBqmYmwxr8",
 
   // Lịch trình dự kiến (có thể sửa giờ hoặc nội dung cho phù hợp thực tế)
   schedule: [
@@ -50,7 +51,7 @@ window.GRADUATION_CONFIG = {
   // Nội dung sự kiện khi bấm "Thêm vào Google Calendar"
   calendarTitle: "Lễ Tốt Nghiệp Đại học — Phan Thế Phong (UTH)",
   calendarDetails:
-    "Tham dự Lễ Tốt Nghiệp của Phan Thế Phong - Sinh viên ngành Công nghệ Thông tin, Trường Đại học Giao thông Vận tải TP.HCM (UTH). Hẹn gặp bạn tại buổi lễ!",
+    "Tham dự Lễ Tốt Nghiệp của Phan Thế Phong - Sinh viên ngành Công nghệ Thông tin, Trường Đại học Giao thông Vận tải TP.HCM (UTH). Hẹn gặp bạn tại buổi lễ!\nBản đồ: https://maps.app.goo.gl/3U9deMqnBqmYmwxr8",
 
   // Lời mời hiển thị trên thiệp (tự nhiên, gần gũi)
   invitationMessage:
@@ -59,4 +60,13 @@ window.GRADUATION_CONFIG = {
   // Giá trị mặc định khi mở link không có tham số ?xung=...&ten=...
   defaultSalutation: "Thân mời",
   defaultGuestName: "Bạn",
+
+  // Danh sách khách được mời hiển thị trôi ngang phía trên "Khoảnh khắc tốt nghiệp"
+  // (Ngoài danh sách này, trang tự động lấy thêm các tên bạn đã tạo link ở tao-link.html,
+  //  khách mở link ?ten=... và mọi lời chúc từ RSVP / Google Sheets.
+  //  Khi người được mời gửi lời chúc sau, tên sẽ tự động ghép thêm " - lời chúc".)
+  invitedGuests: [],
+
+  // Thời gian xuất hiện lại của mỗi người trên dải chữ mờ (giây, mặc định 10s)
+  wishMarqueeRepeatSec: 10,
 };

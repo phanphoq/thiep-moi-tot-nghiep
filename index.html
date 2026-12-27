@@ -89,7 +89,7 @@
     </button>
 
     <!-- ================================================================
-         COVER / PHONG BÌ THƯ UTH
+         COVER / PHONG BÌ THƯ UTH (THIẾT KẾ ĐỒ HỌA STITCH)
          ================================================================ -->
     <div
       id="envelope-overlay"
@@ -99,51 +99,30 @@
       aria-labelledby="cover-recipient-line"
     >
       <div class="envelope-stage">
-        <p class="envelope-caption">Commencement • 2027</p>
-
         <div class="envelope-shell">
-          <!-- Thẻ thiệp kem ẩn bên trong, trượt nhẹ lên khi mở nắp -->
-          <div class="envelope-back" aria-hidden="true">
-            <div class="envelope-letter-peek">
-              <div class="envelope-letter-inner">
-                <span class="envelope-letter-kicker">Thư Mời Lễ Tốt Nghiệp</span>
-              </div>
-            </div>
+          <!-- Phần trên nắp phong bì -->
+          <div class="envelope-top-band">
+            <span id="cover-school-short" class="envelope-crest-text"
+              >ĐẠI HỌC GIAO THÔNG VẬN TẢI TP.HCM</span
+            >
+            <span id="cover-class-label" class="envelope-crest-sub"
+              >CLASS OF 2027</span
+            >
           </div>
 
-          <!-- Thân phong bì màu xanh UTH -->
-          <div class="envelope-pocket">
-            <svg
-              class="envelope-pocket-folds"
-              viewBox="0 0 400 320"
-              preserveAspectRatio="none"
-              aria-hidden="true"
-            >
-              <defs>
-                <linearGradient id="pocketFace" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stop-color="#004486" />
-                  <stop offset="100%" stop-color="#003166" />
-                </linearGradient>
-                <linearGradient id="pocketBottom" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stop-color="#003A75" />
-                  <stop offset="100%" stop-color="#002954" />
-                </linearGradient>
-              </defs>
-              <rect width="400" height="320" fill="url(#pocketFace)" />
-              <polygon
-                points="0,320 200,152 400,320"
-                fill="url(#pocketBottom)"
-              />
-              <polyline
-                points="0,320 200,152 400,320"
-                fill="none"
-                stroke="#D4AF37"
-                stroke-opacity="0.28"
-                stroke-width="1"
-              />
-            </svg>
+          <!-- Vùng bấm trực tiếp lên dấu sáp vàng kim trên artwork -->
+          <button
+            id="wax-seal-btn"
+            type="button"
+            class="wax-seal-btn"
+            aria-label="Chạm dấu sáp vàng kim để mở thiệp mời"
+          >
+            <span id="wax-seal-monogram" class="wax-seal-monogram">PTP</span>
+            <span class="wax-seal-year">UTH</span>
+          </button>
 
-            <!-- Nhãn giấy cotton: "[xung]: [ten]" -->
+          <!-- Phần dưới phong bì: tên khách mời & nút mở thiệp -->
+          <div class="envelope-lower-panel">
             <div class="envelope-plaque">
               <div class="envelope-plaque-inner">
                 <p class="envelope-plaque-kicker">Trân trọng</p>
@@ -161,193 +140,50 @@
                 </p>
               </div>
             </div>
-          </div>
 
-          <!-- Nắp phong bì V-flap -->
-          <div class="envelope-flap" aria-hidden="true">
-            <svg
-              class="envelope-flap-svg"
-              viewBox="0 0 400 170"
-              preserveAspectRatio="none"
-            >
-              <defs>
-                <linearGradient id="flapGrad" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stop-color="#00529B" />
-                  <stop offset="100%" stop-color="#003B78" />
-                </linearGradient>
-              </defs>
-              <path
-                d="M0,0 L400,0 L400,6 L210,156 Q200,164 190,156 L0,6 Z"
-                fill="url(#flapGrad)"
-              />
-              <path
-                d="M0,6 L190,156 Q200,164 210,156 L400,6"
-                fill="none"
-                stroke="#D4AF37"
-                stroke-opacity="0.58"
-                stroke-width="1.2"
-              />
-            </svg>
-
-            <div class="envelope-flap-content">
-              <span id="cover-school-short" class="envelope-crest-text"
-                >ĐẠI HỌC GIAO THÔNG VẬN TẢI TP.HCM</span
+            <div class="envelope-actions">
+              <button
+                id="open-invite-btn"
+                type="button"
+                class="btn-open-invite"
               >
-              <span id="cover-class-label" class="envelope-crest-sub"
-                >CLASS OF 2027</span
-              >
+                <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                  <path
+                    d="M3 8l9 6 9-6"
+                    stroke="currentColor"
+                    stroke-width="1.8"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  />
+                  <rect
+                    x="3"
+                    y="5"
+                    width="18"
+                    height="14"
+                    rx="2.5"
+                    stroke="currentColor"
+                    stroke-width="1.8"
+                  />
+                </svg>
+                <span>Mở thiệp</span>
+              </button>
+              <p class="envelope-hint">
+                Chạm dấu sáp hoặc nút để mở thiệp
+              </p>
             </div>
           </div>
-
-          <!-- Dấu sáp vàng kim -->
-          <div class="wax-seal-wrap">
-            <button
-              id="wax-seal-btn"
-              type="button"
-              class="wax-seal-btn"
-              aria-label="Chạm dấu sáp vàng kim để mở thiệp mời"
-            >
-              <svg
-                class="wax-seal-svg"
-                viewBox="0 0 120 120"
-                xmlns="http://www.w3.org/2000/svg"
-                aria-hidden="true"
-              >
-                <defs>
-                  <radialGradient id="waxGoldBase" cx="34%" cy="28%" r="72%">
-                    <stop offset="0%" stop-color="#F9E9B0" />
-                    <stop offset="32%" stop-color="#DFB94E" />
-                    <stop offset="70%" stop-color="#BD8F22" />
-                    <stop offset="100%" stop-color="#876110" />
-                  </radialGradient>
-                  <linearGradient id="waxInnerWell" x1="0" y1="0" x2="1" y2="1">
-                    <stop offset="0%" stop-color="#A67B18" />
-                    <stop offset="55%" stop-color="#D4AF37" />
-                    <stop offset="100%" stop-color="#EBD17C" />
-                  </linearGradient>
-                </defs>
-
-                <path
-                  d="M60,6 C71,5 82,11 91,15 C100,20 109,29 112,40 C115,50 114,61 112,71 C110,82 106,93 97,100 C88,108 78,113 66,114 C55,115 44,113 34,108 C24,103 14,95 10,84 C6,74 6,62 8,50 C10,39 15,27 24,19 C33,11 47,7 60,6 Z"
-                  fill="url(#waxGoldBase)"
-                  stroke="#F5E29C"
-                  stroke-opacity="0.48"
-                  stroke-width="1"
-                />
-                <circle
-                  cx="60"
-                  cy="60"
-                  r="40"
-                  fill="url(#waxInnerWell)"
-                  stroke="#F4E096"
-                  stroke-opacity="0.72"
-                  stroke-width="1.6"
-                />
-                <circle
-                  cx="60"
-                  cy="60"
-                  r="34"
-                  fill="none"
-                  stroke="#5E4104"
-                  stroke-opacity="0.32"
-                  stroke-width="1"
-                  stroke-dasharray="2 2.5"
-                />
-                <text
-                  id="wax-seal-monogram"
-                  x="60"
-                  y="59"
-                  text-anchor="middle"
-                  dominant-baseline="central"
-                  fill="#452D00"
-                  font-family="'Newsreader', Georgia, serif"
-                  font-size="20"
-                  font-weight="700"
-                  letter-spacing="1.5"
-                >
-                  PTP
-                </text>
-                <text
-                  x="60"
-                  y="80"
-                  text-anchor="middle"
-                  fill="#573903"
-                  font-family="'Be Vietnam Pro', sans-serif"
-                  font-size="8"
-                  font-weight="700"
-                  letter-spacing="2"
-                >
-                  UTH
-                </text>
-              </svg>
-            </button>
-          </div>
-        </div>
-
-        <div class="envelope-actions">
-          <button id="open-invite-btn" type="button" class="btn-open-invite">
-            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
-              <path
-                d="M3 8l9 6 9-6"
-                stroke="currentColor"
-                stroke-width="1.8"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-              />
-              <rect
-                x="3"
-                y="5"
-                width="18"
-                height="14"
-                rx="2.5"
-                stroke="currentColor"
-                stroke-width="1.8"
-              />
-            </svg>
-            <span>Mở thiệp</span>
-          </button>
-          <p class="envelope-hint">Hoặc chạm trực tiếp vào dấu sáp vàng kim</p>
         </div>
       </div>
     </div>
 
     <!-- ================================================================
-         NỘI DUNG THIỆP CHÍNH — ASYMMETRIC EDITORIAL STORYTELLING
+         NỘI DUNG THIỆP CHÍNH — KẾT HỢP ĐỒ HỌA STITCH & EDITORIAL FLOW
          ================================================================ -->
     <main id="main-card" class="invite-flow" aria-label="Thiệp mời tốt nghiệp">
-      <!-- Chương 1: Mở đầu & Chân dung (Split layout trên desktop) -->
-      <header class="story-hero reveal-block">
-        <div class="hero-intro-col">
-          <div class="hero-colophon">
-            <span>UTH</span>
-            <span class="colophon-dot" aria-hidden="true"></span>
-            <span>TP. HỒ CHÍ MINH</span>
-            <span class="colophon-dot" aria-hidden="true"></span>
-            <span>2027</span>
-          </div>
-
-          <p class="hero-script">Thư mời Lễ Tốt Nghiệp</p>
-
-          <h1 id="graduate-name" class="hero-name">Phan Thế Phong</h1>
-
-          <p id="graduate-major" class="hero-meta">
-            Sinh viên ngành Công nghệ Thông tin
-          </p>
-          <p id="graduate-school" class="hero-school">
-            Trường Đại học Giao thông Vận tải TP.HCM (UTH)
-          </p>
-
-          <p id="card-greeting-guest" class="hero-guest-line">Thân mời: Bạn</p>
-
-          <blockquote id="invitation-message" class="letter-quote">
-            Bốn năm giảng đường UTH sắp khép lại bằng một buổi lễ thật đặc biệt.
-            Sự có mặt của bạn trong ngày vui này sẽ giúp những bức ảnh và kỷ
-            niệm tốt nghiệp của mình thêm trọn vẹn.
-          </blockquote>
-        </div>
-
-        <!-- Khung ảnh tỷ lệ 3:4 -->
-        <figure class="portrait-wrap">
+      <!-- Chương 1: Tấm thiệp đồ họa (trái) & Thông tin buổi lễ (phải) -->
+      <section class="story-hero" aria-label="Thông tin thiệp mời tốt nghiệp">
+        <div class="hero-card-graphic">
+          <!-- Khung ảnh 3:4 khớp chính xác vào ô viền vàng của artwork -->
           <div id="photo-frame" class="photo-frame">
             <img
               id="graduate-photo"
@@ -358,7 +194,7 @@
               decoding="async"
             />
 
-            <!-- Fallback SVG tối giản -->
+            <!-- Fallback SVG tối giản khi chưa có ảnh avatar.jpg -->
             <div id="photo-fallback" class="photo-fallback" aria-hidden="true">
               <svg
                 viewBox="0 0 300 400"
@@ -386,7 +222,7 @@
                 />
                 <text
                   x="150"
-                  y="76"
+                  y="78"
                   text-anchor="middle"
                   fill="#F3E5AB"
                   font-family="'Newsreader', Georgia, serif"
@@ -395,7 +231,7 @@
                 >
                   CLASS OF 2027
                 </text>
-                <g transform="translate(150, 175)">
+                <g transform="translate(150, 178)">
                   <circle
                     cx="0"
                     cy="0"
@@ -424,7 +260,7 @@
                 </g>
                 <text
                   x="150"
-                  y="272"
+                  y="274"
                   text-anchor="middle"
                   fill="#FFFFFF"
                   font-family="'Newsreader', Georgia, serif"
@@ -435,7 +271,7 @@
                 </text>
                 <text
                   x="150"
-                  y="300"
+                  y="302"
                   text-anchor="middle"
                   fill="rgba(255,255,255,0.8)"
                   font-family="'Be Vietnam Pro', sans-serif"
@@ -447,30 +283,67 @@
               </svg>
             </div>
           </div>
-          <figcaption class="portrait-caption">
-            Một dấu mốc nhỏ trước chặng đường mới
-          </figcaption>
-        </figure>
-      </header>
 
-      <!-- Chương 2: Thông tin buổi lễ & Lịch trình (2 cột trên desktop) -->
-      <section class="story-chapter reveal-block" aria-label="Thời gian, địa điểm và lịch trình">
-        <div class="editorial-details-grid">
-          <div class="details-primary-col">
-            <div class="editorial-details">
-              <div class="detail-row">
-                <span class="detail-kicker">Thời gian</span>
-                <p id="event-datetime" class="detail-headline">
-                  08:00, Thứ Bảy, ngày 15/05/2027
-                </p>
-                <p id="event-countdown" class="detail-countdown" hidden></p>
-              </div>
+          <!-- Vùng thông tin đặt gọn trong khoảng trắng dưới khung ảnh -->
+          <div class="hero-card-text-zone">
+            <p class="hero-script">Thư mời Lễ Tốt Nghiệp</p>
+            <h1 id="graduate-name" class="hero-name">Phan Thế Phong</h1>
+            <p id="graduate-major" class="hero-meta">
+              Sinh viên ngành Công nghệ Thông tin
+            </p>
+            <span id="graduate-school" class="sr-only">
+              Trường Đại học Giao thông Vận tải TP.HCM (UTH)
+            </span>
+            <img
+              class="uth-logo-img uth-logo-card"
+              src="assets/uth-logo.png"
+              alt="Trường Đại học Giao thông Vận tải TP.HCM (UTH)"
+              loading="eager"
+              decoding="async"
+            />
+            <span class="hero-card-rule" aria-hidden="true"></span>
+            <p id="card-greeting-guest" class="hero-guest-line">Thân mời: Bạn</p>
+          </div>
+        </div>
 
-              <div class="detail-row">
-                <span class="detail-kicker">Địa điểm</span>
-                <p id="event-location" class="detail-headline">
-                  Cơ sở 1 - Số 2 Võ Oanh, P.25, Q. Bình Thạnh, TP.HCM
-                </p>
+        <div class="hero-editorial-side">
+          <div class="hero-intro-block reveal-block">
+            <div class="hero-colophon">
+              <img
+                class="uth-logo-img uth-logo-colophon"
+                src="assets/uth-logo.png"
+                alt="UTH — Đại học Giao thông Vận tải TP.HCM"
+                loading="eager"
+                decoding="async"
+              />
+              <span class="colophon-dot" aria-hidden="true"></span>
+              <span>TP. HỒ CHÍ MINH</span>
+              <span class="colophon-dot" aria-hidden="true"></span>
+              <span>2027</span>
+            </div>
+
+            <blockquote id="invitation-message" class="letter-quote">
+              Bốn năm giảng đường UTH sắp khép lại bằng một buổi lễ thật đặc
+              biệt. Sự có mặt của bạn trong ngày vui này sẽ giúp những bức ảnh
+              và kỷ niệm tốt nghiệp của mình thêm trọn vẹn.
+            </blockquote>
+          </div>
+
+          <div class="editorial-details">
+            <div class="detail-row reveal-block">
+              <span class="detail-kicker">Thời gian</span>
+              <p id="event-datetime" class="detail-headline">
+                08:00, Thứ Bảy, ngày 15/05/2027
+              </p>
+              <p id="event-countdown" class="detail-countdown" hidden></p>
+            </div>
+
+            <div class="detail-row reveal-block">
+              <span class="detail-kicker">Địa điểm</span>
+              <p id="event-location" class="detail-headline">
+                Cơ sở 1 - Số 2 Võ Oanh, P.25, Q. Bình Thạnh, TP.HCM
+              </p>
+              <div class="inline-copy-actions">
                 <button
                   id="btn-copy-address"
                   type="button"
@@ -494,85 +367,104 @@
                   </svg>
                   <span id="copy-address-label">Sao chép địa chỉ đặt xe</span>
                 </button>
+
+                <button
+                  id="btn-copy-maps-url"
+                  type="button"
+                  class="inline-copy-link"
+                >
+                  <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                    <path
+                      d="M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71"
+                      stroke="currentColor"
+                      stroke-width="1.8"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    />
+                    <path
+                      d="M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71"
+                      stroke="currentColor"
+                      stroke-width="1.8"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    />
+                  </svg>
+                  <span id="copy-maps-label">Sao chép link bản đồ</span>
+                </button>
               </div>
             </div>
 
-            <!-- 2 nút tiện ích chính -->
-            <div class="invite-cta-group">
-              <a
-                id="btn-google-maps"
-                class="btn btn-primary-navy"
-                href="https://www.google.com/maps/search/?api=1&query=Tr%C6%B0%E1%BB%9Dng+%C4%90%E1%BA%A1i+h%E1%BB%8Dc+Giao+th%C3%B4ng+V%E1%BA%ADn+t%E1%BA%A3i+TP.HCM+C%C6%A1+s%E1%BB%9F+1,+S%E1%BB%91+2+V%C3%B5+Oanh,+B%C3%ACnh+Th%E1%BA%A1nh"
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                  <path
-                    d="M12 21s7-5.7 7-11a7 7 0 10-14 0c0 5.3 7 11 7 11z"
-                    stroke="currentColor"
-                    stroke-width="1.8"
-                  />
-                  <circle cx="12" cy="10" r="2.1" fill="currentColor" />
-                </svg>
-                <span>Xem bản đồ (Google Maps)</span>
-              </a>
-
-              <a
-                id="btn-google-calendar"
-                class="btn btn-gold-outline"
-                href="https://calendar.google.com/calendar/render?action=TEMPLATE"
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                  <rect
-                    x="3"
-                    y="4"
-                    width="18"
-                    height="18"
-                    rx="3"
-                    stroke="currentColor"
-                    stroke-width="1.8"
-                  />
-                  <path
-                    d="M8 2v4M16 2v4M3 10h18M12 13v5M9.5 15.5h5"
-                    stroke="currentColor"
-                    stroke-width="1.8"
-                    stroke-linecap="round"
-                  />
-                </svg>
-                <span>Thêm vào Google Calendar</span>
-              </a>
-            </div>
-
-            <a
-              id="btn-call-host"
-              class="btn-contact-subtle"
-              href="#"
-              hidden
-            ></a>
-          </div>
-
-          <div class="details-schedule-col">
-            <!-- Lịch trình dự kiến kiểu tạp chí -->
-            <div id="schedule-block" class="detail-row detail-schedule">
+            <div id="schedule-block" class="detail-row detail-schedule reveal-block">
               <span class="detail-kicker">Lịch trình dự kiến</span>
               <ul id="schedule-list" class="schedule-stream"></ul>
             </div>
 
-            <p id="guest-note" class="editorial-footnote"></p>
+            <p id="guest-note" class="editorial-footnote reveal-block"></p>
           </div>
+
+          <div class="invite-cta-group reveal-block">
+            <a
+              id="btn-google-maps"
+              class="btn btn-primary-navy"
+              href="https://maps.app.goo.gl/3U9deMqnBqmYmwxr8"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path
+                  d="M12 21s7-5.7 7-11a7 7 0 10-14 0c0 5.3 7 11 7 11z"
+                  stroke="currentColor"
+                  stroke-width="1.8"
+                />
+                <circle cx="12" cy="10" r="2.1" fill="currentColor" />
+              </svg>
+              <span>Xem bản đồ (Google Maps)</span>
+            </a>
+
+            <a
+              id="btn-google-calendar"
+              class="btn btn-gold-outline"
+              href="https://calendar.google.com/calendar/render?action=TEMPLATE"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <rect
+                  x="3"
+                  y="4"
+                  width="18"
+                  height="18"
+                  rx="3"
+                  stroke="currentColor"
+                  stroke-width="1.8"
+                />
+                <path
+                  d="M8 2v4M16 2v4M3 10h18M12 13v5M9.5 15.5h5"
+                  stroke="currentColor"
+                  stroke-width="1.8"
+                  stroke-linecap="round"
+                />
+              </svg>
+              <span>Thêm vào Google Calendar</span>
+            </a>
+          </div>
+
+          <a
+            id="btn-call-host"
+            class="btn-contact-subtle"
+            href="#"
+            hidden
+          ></a>
         </div>
       </section>
 
-      <!-- Chương 3 & 4: RSVP & Lưu bút (2 cột song song trên desktop) -->
-      <div class="editorial-community-spread">
-        <section
-          id="rsvp-section"
-          class="story-chapter chapter-rsvp reveal-block"
-          aria-labelledby="rsvp-heading"
-        >
-        <div class="chapter-head">
+      <!-- Chương 2: Xác nhận tham dự (RSVP) -->
+      <section
+        id="rsvp-section"
+        class="story-chapter chapter-rsvp"
+        aria-labelledby="rsvp-heading"
+      >
+        <div class="chapter-head reveal-block">
           <p class="chapter-index">01 — RSVP</p>
           <h2 id="rsvp-heading" class="chapter-title">Xác nhận tham dự</h2>
           <p class="chapter-desc">
@@ -582,7 +474,7 @@
         </div>
 
         <form id="rsvp-form" class="rsvp-form-clean" novalidate>
-          <div class="rsvp-field">
+          <div class="rsvp-field reveal-block">
             <label for="rsvp-name" class="rsvp-label">Tên của bạn</label>
             <input
               id="rsvp-name"
@@ -599,7 +491,7 @@
             </p>
           </div>
 
-          <div class="rsvp-field">
+          <div class="rsvp-field reveal-block">
             <span class="rsvp-label">Bạn sẽ tham dự chứ?</span>
             <div
               class="rsvp-status-grid"
@@ -645,7 +537,7 @@
             </div>
           </div>
 
-          <div id="rsvp-guests-wrap" class="rsvp-field">
+          <div id="rsvp-guests-wrap" class="rsvp-field reveal-block">
             <label for="rsvp-guests" class="rsvp-label"
               >Số lượng người tham dự</label
             >
@@ -657,7 +549,7 @@
             </select>
           </div>
 
-          <div class="rsvp-field">
+          <div class="rsvp-field reveal-block">
             <label for="rsvp-wish" class="rsvp-label"
               >Lời chúc tốt nghiệp
               <span class="rsvp-optional">(không bắt buộc)</span></label
@@ -679,7 +571,7 @@
           <button
             id="rsvp-submit-btn"
             type="submit"
-            class="btn btn-primary-navy rsvp-submit-btn"
+            class="btn btn-primary-navy rsvp-submit-btn reveal-block"
           >
             Gửi xác nhận
           </button>
@@ -688,7 +580,7 @@
         <!-- Trạng thái đã xác nhận -->
         <div
           id="rsvp-confirmed-box"
-          class="rsvp-confirmed-clean"
+          class="rsvp-confirmed-clean reveal-block"
           aria-live="polite"
           hidden
         >
@@ -701,71 +593,38 @@
         </div>
       </section>
 
-      <!-- Chương 4: Góc Lưu bút realtime (không đóng khung cuộn gò bó) -->
-      <section
-        id="guestbook-section"
-        class="story-chapter reveal-block"
-        aria-labelledby="guestbook-heading"
-      >
-        <div class="chapter-head chapter-head-split">
-          <div>
-            <p class="chapter-index">02 — LƯU BÚT</p>
-            <h2 id="guestbook-heading" class="chapter-title">
-              Lời chúc từ bạn bè &amp; gia đình
-            </h2>
-          </div>
-          <span id="guestbook-count" class="guestbook-count">0 lời chúc</span>
-        </div>
-
-        <p id="guestbook-status" class="guestbook-status" hidden></p>
-        <div id="guestbook-list" class="guestbook-stream"></div>
-        <button
-          id="guestbook-more-btn"
-          type="button"
-          class="btn-guestbook-more"
-          hidden
-        ></button>
-      </section>
-      </div>
-
-      <!-- Chương 5: Khoảnh khắc tốt nghiệp -->
+      <!-- Chương 3: Khoảnh khắc tốt nghiệp (Banner đồ họa Stitch) -->
       <section
         id="album-section"
-        class="story-chapter reveal-block"
+        class="story-chapter"
         aria-labelledby="album-heading"
       >
-        <div class="chapter-head">
-          <p class="chapter-index">03 — ALBUM</p>
-          <h2 id="album-heading" class="chapter-title">
-            Khoảnh khắc tốt nghiệp
-          </h2>
+        <!-- Dải lời chúc mờ chạy liên tục 4-5 dòng từ trái sang phải (chỉ hiện sau khi có xác nhận & lời chúc) -->
+        <div
+          id="wish-marquee"
+          class="wish-marquee reveal-block"
+          aria-label="Lời chúc tốt nghiệp từ bạn bè và gia đình"
+          hidden
+        >
+          <div id="wish-marquee-lanes" class="wish-marquee-lanes"></div>
         </div>
 
-        <div id="album-empty-state" class="album-empty-clean">
-          <div class="album-empty-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none">
-              <path
-                d="M4 8a2 2 0 012-2h2.2l1.3-1.8a1 1 0 01.8-.4h3.4a1 1 0 01.8.4L15.8 6H18a2 2 0 012 2v10a2 2 0 01-2 2H6a2 2 0 01-2-2V8z"
-                stroke="currentColor"
-                stroke-width="1.6"
-                stroke-linejoin="round"
-              />
-              <circle
-                cx="12"
-                cy="13"
-                r="3.5"
-                stroke="currentColor"
-                stroke-width="1.6"
-              />
-            </svg>
+        <div class="album-banner-card reveal-block">
+          <div class="album-banner-band">
+            <h2 id="album-heading" class="album-banner-title">
+              Khoảnh khắc tốt nghiệp
+            </h2>
           </div>
+        </div>
+
+        <div id="album-empty-state" class="album-empty-clean reveal-block">
           <p class="album-placeholder-text">
             Album ảnh HD sẽ được cập nhật tại đây ngay sau buổi lễ. Hẹn gặp bạn
             tại UTH!
           </p>
         </div>
 
-        <div id="album-ready-state" class="album-ready" hidden>
+        <div id="album-ready-state" class="album-ready reveal-block" hidden>
           <div id="album-preview-grid" class="album-grid"></div>
           <a
             id="btn-open-album"
@@ -800,9 +659,16 @@
 
       <!-- Chân trang tối giản -->
       <footer class="story-footer reveal-block">
+        <img
+          class="uth-logo-img uth-logo-footer"
+          src="assets/uth-logo.png"
+          alt="Trường Đại học Giao thông Vận tải TP.HCM (UTH)"
+          loading="lazy"
+          decoding="async"
+        />
         <p class="invite-closing-script">Rất hân hạnh được đón tiếp</p>
         <p class="invite-closing-brand">
-          Phan Thế Phong • Công nghệ Thông tin • UTH
+          Phan Thế Phong • Ngành Công nghệ Thông tin
         </p>
         <button id="btn-replay-cover" type="button" class="btn-replay-link">
           Đóng &amp; xem lại phong bì

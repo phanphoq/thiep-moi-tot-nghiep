@@ -18,26 +18,11 @@
   ];
 
   const RSVP_STORAGE_KEY = "uth_grad_rsvp_v1";
+  const WISHES_STORAGE_KEY = "uth_grad_wishes_v1";
+  const INVITE_HISTORY_STORAGE_KEY = "uth_grad_invite_history_v1";
+  const INVITED_SEEN_STORAGE_KEY = "uth_grad_invited_seen_v1";
   const DECLINE_STATUS = "Tiếc quá, mình bận";
   const DEFAULT_MUSIC_VOLUME = 0.45;
-
-  const SAMPLE_WISHES = [
-    {
-      name: "Minh Anh",
-      time: "15/05/2027",
-      wish: "Chúc mừng Phong chính thức tốt nghiệp UTH! Chúc bạn luôn giữ vững đam mê công nghệ và gặt hái thật nhiều thành công trên chặng đường sắp tới.",
-    },
-    {
-      name: "Tuấn Kiệt",
-      time: "14/05/2027",
-      wish: "4 năm đại học trôi qua nhanh quá. Hôm lễ nhớ giữ chỗ chụp chung vài tấm hình kỷ niệm thật chất nha!",
-    },
-    {
-      name: "Gia đình anh Hải",
-      time: "13/05/2027",
-      wish: "Chúc mừng tân cử nhân Phan Thế Phong! Mong em luôn mạnh khỏe, bản lĩnh và thật nhiều may mắn trong sự nghiệp.",
-    },
-  ];
 
   const config = window.GRADUATION_CONFIG || {};
 
@@ -65,6 +50,8 @@
     eventCountdown: document.getElementById("event-countdown"),
     btnCopyAddress: document.getElementById("btn-copy-address"),
     copyAddressLabel: document.getElementById("copy-address-label"),
+    btnCopyMapsUrl: document.getElementById("btn-copy-maps-url"),
+    copyMapsLabel: document.getElementById("copy-maps-label"),
     scheduleBlock: document.getElementById("schedule-block"),
     scheduleList: document.getElementById("schedule-list"),
     guestNote: document.getElementById("guest-note"),
@@ -84,10 +71,8 @@
     rsvpThankText: document.getElementById("rsvp-thank-text"),
     rsvpSummaryList: document.getElementById("rsvp-summary-list"),
     rsvpEditBtn: document.getElementById("rsvp-edit-btn"),
-    guestbookCount: document.getElementById("guestbook-count"),
-    guestbookStatus: document.getElementById("guestbook-status"),
-    guestbookList: document.getElementById("guestbook-list"),
-    guestbookMoreBtn: document.getElementById("guestbook-more-btn"),
+    wishMarquee: document.getElementById("wish-marquee"),
+    wishMarqueeLanes: document.getElementById("wish-marquee-lanes"),
     albumEmptyState: document.getElementById("album-empty-state"),
     albumReadyState: document.getElementById("album-ready-state"),
     albumPreviewGrid: document.getElementById("album-preview-grid"),
@@ -103,13 +88,32 @@
   };
 
   let hasOpened = false;
-  let copyResetTimer = null;
+  const copyResetTimers = new WeakMap();
   let musicManuallyMuted = false;
   let shimmerRafId = null;
   let shimmerCanvasEl = null;
-  let currentWishes = [];
-  let showAllWishes = false;
-  const INITIAL_WISH_LIMIT = 4;
+  let autoScrollRafId = null;
+  let autoScrollStartTimer = null;
+  let autoScrollActive = false;
+  let autoScrollAborted = false;
+  let autoScrollListenersBound = false;
+  const AUTO_SCROLL_PX_PER_SEC = 20;
+  const AUTO_SCROLL_STOP_EVENTS = [
+    "pointerdown",
+    "touchstart",
+    "touchmove",
+    "wheel",
+    "keydown",
+    "click",
+  ];
+  const marqueePool = new Map();
+  let marqueeQueueIds = [];
+  let marqueeLaneEls = [];
+  let marqueeLaneFreeAt = [];
+  let marqueeSchedulerTimer = null;
+  let marqueeCursor = 0;
+  let marqueeLastLane = -1;
+  let marqueeNextGlobalLaunchAt = 0;
   let lightboxIndex = 0;
   let lastTriggerEl = null;
 
@@ -303,10 +307,7 @@
     }
 
     if (els.btnGoogleMaps) {
-      const query = config.mapsQuery || config.locationDisplay || "UTH";
-      els.btnGoogleMaps.href =
-        "https://www.google.com/maps/search/?api=1&query=" +
-        encodeURIComponent(query);
+      els.btnGoogleMaps.href = getMapsUrl();
     }
 
     if (els.btnGoogleCalendar) {
@@ -590,6 +591,104 @@
     launchGoldenShimmer();
   }
 
+  function detachAutoScrollStopListeners() {
+    if (!autoScrollListenersBound) return;
+    autoScrollListenersBound = false;
+    AUTO_SCROLL_STOP_EVENTS.forEach((evt) => {
+      window.removeEventListener(evt, stopGentleAutoScroll, true);
+    });
+  }
+
+  function stopGentleAutoScroll() {
+    autoScrollActive = false;
+    autoScrollAborted = true;
+    document.documentElement.style.scrollBehavior = "";
+    window.clearTimeout(autoScrollStartTimer);
+    autoScrollStartTimer = null;
+    if (autoScrollRafId !== null) {
+      window.cancelAnimationFrame(autoScrollRafId);
+      autoScrollRafId = null;
+    }
+    detachAutoScrollStopListeners();
+  }
+
+  function attachAutoScrollStopListeners() {
+    if (autoScrollListenersBound) return;
+    autoScrollListenersBound = true;
+    AUTO_SCROLL_STOP_EVENTS.forEach((evt) => {
+      window.addEventListener(evt, stopGentleAutoScroll, {
+        capture: true,
+        passive: true,
+      });
+    });
+  }
+
+  function scheduleGentleAutoScroll() {
+    const prefersReducedMotion =
+      window.matchMedia &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (prefersReducedMotion || autoScrollAborted || !hasOpened) return;
+
+    attachAutoScrollStopListeners();
+
+    window.clearTimeout(autoScrollStartTimer);
+    autoScrollStartTimer = window.setTimeout(() => {
+      autoScrollStartTimer = null;
+      if (!hasOpened || autoScrollAborted || document.hidden) return;
+
+      const maxAtStart = Math.max(
+        0,
+        document.documentElement.scrollHeight - window.innerHeight
+      );
+      if (maxAtStart <= 4) {
+        stopGentleAutoScroll();
+        return;
+      }
+
+      autoScrollActive = true;
+      document.documentElement.style.scrollBehavior = "auto";
+      let autoScrollPos = window.scrollY || 0;
+      let lastTime = window.performance.now();
+      const rampStart = lastTime;
+
+      function step(now) {
+        if (!autoScrollActive || autoScrollAborted || !hasOpened) return;
+        if (document.hidden) {
+          stopGentleAutoScroll();
+          return;
+        }
+
+        // Dừng ngay nếu người dùng kéo thanh cuộn thủ công
+        if (Math.abs((window.scrollY || 0) - autoScrollPos) > 16) {
+          stopGentleAutoScroll();
+          return;
+        }
+
+        const dt = Math.min(0.05, Math.max(0, (now - lastTime) / 1000));
+        lastTime = now;
+
+        const ramp = Math.min(1, (now - rampStart) / 1600);
+        const ease = ramp * ramp * (3 - 2 * ramp);
+        autoScrollPos += AUTO_SCROLL_PX_PER_SEC * ease * dt;
+
+        const maxScroll = Math.max(
+          0,
+          document.documentElement.scrollHeight - window.innerHeight
+        );
+        if (autoScrollPos >= maxScroll) {
+          window.scrollTo(0, maxScroll);
+          stopGentleAutoScroll();
+          return;
+        }
+
+        window.scrollTo(0, autoScrollPos);
+        autoScrollRafId = window.requestAnimationFrame(step);
+      }
+
+      autoScrollRafId = window.requestAnimationFrame(step);
+    }, 1150);
+  }
+
   /**
    * Bắn pháo giấy nhẹ nhàng mang sắc xanh - vàng UTH (khi khách xác nhận RSVP tham dự)
    */
@@ -633,6 +732,8 @@
    */
   function openInvitation() {
     if (hasOpened) return;
+    stopGentleAutoScroll();
+    autoScrollAborted = false;
     hasOpened = true;
 
     if (!musicManuallyMuted) {
@@ -663,6 +764,9 @@
     }
 
     window.scrollTo({ top: 0, behavior: "auto" });
+    window.requestAnimationFrame(() => {
+      window.scrollTo({ top: 0, behavior: "auto" });
+    });
 
     revealVisibleBlocks();
 
@@ -671,7 +775,10 @@
         overlay.classList.add("is-opened");
         overlay.setAttribute("aria-hidden", "true");
       }
+      window.scrollTo({ top: 0, behavior: "auto" });
       triggerOpeningHeroEffect();
+      revealVisibleBlocks();
+      scheduleGentleAutoScroll();
     }, 460);
   }
 
@@ -680,11 +787,15 @@
    */
   function replayEnvelope() {
     hasOpened = false;
+    stopGentleAutoScroll();
     stopGoldenShimmer();
     const hero = document.querySelector(".story-hero");
     if (hero) {
       hero.classList.remove("is-opening-reveal");
     }
+    document.querySelectorAll(".reveal-block").forEach((el) => {
+      el.classList.remove("is-visible", "is-above");
+    });
     const overlay = els.envelopeOverlay;
     const card = els.mainCard;
 
@@ -701,21 +812,57 @@
     window.scrollTo({ top: 0, behavior: "auto" });
   }
 
-  async function handleCopyAddress() {
-    const addr = config.copyAddressText || config.locationDisplay || "";
-    if (!addr || !els.copyAddressLabel) return;
-    const ok = await copyText(addr);
-    els.copyAddressLabel.textContent = ok ? "Đã sao chép địa chỉ ✓" : addr;
-    window.clearTimeout(copyResetTimer);
-    copyResetTimer = window.setTimeout(() => {
-      if (els.copyAddressLabel) {
-        els.copyAddressLabel.textContent = "Sao chép địa chỉ đặt xe";
-      }
+  function getMapsUrl() {
+    const directUrl =
+      typeof config.mapsUrl === "string" ? config.mapsUrl.trim() : "";
+    if (directUrl) return directUrl;
+    const query = config.mapsQuery || config.locationDisplay || "UTH";
+    return (
+      "https://www.google.com/maps/search/?api=1&query=" +
+      encodeURIComponent(query)
+    );
+  }
+
+  /**
+   * Sao chép chuỗi vào clipboard và hiển thị phản hồi tạm thời trên nút bấm
+   */
+  async function copyWithLabelFeedback(
+    text,
+    labelEl,
+    defaultLabel,
+    successLabel
+  ) {
+    if (!text || !labelEl) return;
+    const ok = await copyText(text);
+    labelEl.textContent = ok ? successLabel : text;
+    window.clearTimeout(copyResetTimers.get(labelEl));
+    const timerId = window.setTimeout(() => {
+      labelEl.textContent = defaultLabel;
     }, 2400);
+    copyResetTimers.set(labelEl, timerId);
+  }
+
+  function handleCopyAddress() {
+    const addr = config.copyAddressText || config.locationDisplay || "";
+    return copyWithLabelFeedback(
+      addr,
+      els.copyAddressLabel,
+      "Sao chép địa chỉ đặt xe",
+      "Đã sao chép địa chỉ ✓"
+    );
+  }
+
+  function handleCopyMapsUrl() {
+    return copyWithLabelFeedback(
+      getMapsUrl(),
+      els.copyMapsLabel,
+      "Sao chép link bản đồ",
+      "Đã sao chép link bản đồ ✓"
+    );
   }
 
   /* ========================================================================
-     2. RSVP & GÓC LƯU BÚT REALTIME
+     2. RSVP & DÒNG LỜI CHÚC MỜ CHẠY NGANG (TRÁI -> PHẢI) TRÊN ĐẦU ALBUM
      ======================================================================== */
 
   function isPlaceholderEndpoint(url) {
@@ -726,91 +873,6 @@
     );
   }
 
-  function formatWishDate(rawTime) {
-    if (!rawTime) return "";
-    const str = String(rawTime).trim();
-    if (/^\d{2}\/\d{2}\/\d{4}/.test(str) || str === "Vừa xong") {
-      return str;
-    }
-    const parsed = new Date(str);
-    if (Number.isNaN(parsed.getTime())) return str;
-    const pad = (n) => String(n).padStart(2, "0");
-    return (
-      `${pad(parsed.getDate())}/${pad(parsed.getMonth() + 1)}/${parsed.getFullYear()} ` +
-      `${pad(parsed.getHours())}:${pad(parsed.getMinutes())}`
-    );
-  }
-
-  function renderGuestbook(wishes) {
-    if (!els.guestbookList || !els.guestbookCount) return;
-
-    const cleanWishes = (Array.isArray(wishes) ? wishes : []).filter(
-      (item) => item && String(item.wish || "").trim().length > 0
-    );
-
-    els.guestbookCount.textContent = `${cleanWishes.length} lời chúc`;
-    els.guestbookList.textContent = "";
-
-    if (cleanWishes.length === 0) {
-      if (els.guestbookMoreBtn) els.guestbookMoreBtn.hidden = true;
-      if (els.guestbookStatus) {
-        els.guestbookStatus.textContent =
-          "Hãy là người đầu tiên gửi lời chúc tốt nghiệp cho Phong nhé!";
-        els.guestbookStatus.hidden = false;
-      }
-      return;
-    }
-
-    if (els.guestbookStatus) {
-      els.guestbookStatus.hidden = true;
-    }
-
-    const visibleWishes = showAllWishes
-      ? cleanWishes
-      : cleanWishes.slice(0, INITIAL_WISH_LIMIT);
-
-    const fragment = document.createDocumentFragment();
-    visibleWishes.forEach((item) => {
-      const card = document.createElement("article");
-      card.className = item.isNew ? "wish-card is-new" : "wish-card";
-
-      const head = document.createElement("div");
-      head.className = "wish-card-head";
-
-      const author = document.createElement("span");
-      author.className = "wish-author";
-      author.textContent = String(item.name || "Khách mời").trim();
-
-      const time = document.createElement("span");
-      time.className = "wish-time";
-      time.textContent = formatWishDate(item.time || item.submittedAt || "");
-
-      const body = document.createElement("p");
-      body.className = "wish-body";
-      body.textContent = String(item.wish || "").trim();
-
-      head.appendChild(author);
-      head.appendChild(time);
-      card.appendChild(head);
-      card.appendChild(body);
-      fragment.appendChild(card);
-    });
-
-    els.guestbookList.appendChild(fragment);
-
-    if (els.guestbookMoreBtn) {
-      const remaining = cleanWishes.length - visibleWishes.length;
-      if (cleanWishes.length > INITIAL_WISH_LIMIT) {
-        els.guestbookMoreBtn.hidden = false;
-        els.guestbookMoreBtn.textContent = showAllWishes
-          ? "Thu gọn lời chúc"
-          : `Xem thêm ${remaining} lời chúc`;
-      } else {
-        els.guestbookMoreBtn.hidden = true;
-      }
-    }
-  }
-
   async function fetchWithTimeout(url, options, timeoutMs) {
     const ms = timeoutMs || 10000;
     if (typeof AbortController !== "function") {
@@ -819,75 +881,452 @@
     const controller = new AbortController();
     const timer = window.setTimeout(() => controller.abort(), ms);
     try {
-      return await fetch(url, Object.assign({}, options, { signal: controller.signal }));
+      return await fetch(
+        url,
+        Object.assign({}, options, { signal: controller.signal })
+      );
     } finally {
       window.clearTimeout(timer);
     }
   }
 
-  function upsertOwnOptimisticWish(name, wish) {
-    const trimmedWish = String(wish || "").trim();
-    currentWishes = currentWishes.filter((item) => !item.isOwnWish);
-    if (trimmedWish) {
-      currentWishes.unshift({
-        name,
-        wish: trimmedWish,
-        time: "Vừa xong",
-        isNew: true,
-        isOwnWish: true,
-      });
-    }
-    renderGuestbook(currentWishes);
+  function normalizeGuestName(rawName) {
+    return String(rawName || "")
+      .replace(/\s+/g, " ")
+      .trim();
   }
 
-  async function setupGuestbook() {
-    if (!els.guestbookList) return;
+  function normalizeWishText(rawWish) {
+    return String(rawWish || "")
+      .replace(/\s+/g, " ")
+      .trim();
+  }
 
-    if (isPlaceholderEndpoint(RSVP_ENDPOINT)) {
-      const baseWishes = SAMPLE_WISHES.slice();
-      const saved = getSavedRsvpRecord();
-      if (saved && saved.wish && String(saved.wish).trim()) {
-        baseWishes.unshift({
-          name: saved.name || currentGuestContext.ten,
-          wish: String(saved.wish).trim(),
-          time: saved.submittedAt || "Vừa xong",
-          isNew: true,
-          isOwnWish: true,
-        });
+  function getGuestPersonId(name) {
+    return normalizeGuestName(name).toLowerCase();
+  }
+
+  const MARQUEE_LANE_PROFILES = [
+    { opacity: "0.74", blur: "0.65px", speed: 1.12 },
+    { opacity: "0.9", blur: "0.38px", speed: 0.96 },
+    { opacity: "1", blur: "0.24px", speed: 1.04 },
+    { opacity: "0.88", blur: "0.42px", speed: 0.92 },
+    { opacity: "0.76", blur: "0.6px", speed: 1.08 },
+  ];
+
+  function getMarqueeRepeatMs() {
+    const sec = Number(config.wishMarqueeRepeatSec);
+    const validSec = Number.isFinite(sec) && sec >= 4 ? sec : 10;
+    return Math.round(validSec * 1000);
+  }
+
+  function readJsonArrayFromStorage(storageKey) {
+    try {
+      const raw = window.localStorage.getItem(storageKey);
+      if (!raw) return [];
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch (_err) {
+      return [];
+    }
+  }
+
+  function recordSeenInvitedGuest(rawName) {
+    const cleaned = normalizeGuestName(rawName);
+    if (!cleaned) return;
+    const defaultName = normalizeGuestName(config.defaultGuestName || "Bạn").toLowerCase();
+    if (cleaned.toLowerCase() === defaultName) return;
+
+    const existing = readJsonArrayFromStorage(INVITED_SEEN_STORAGE_KEY);
+    const lower = cleaned.toLowerCase();
+    if (!existing.some((n) => normalizeGuestName(n).toLowerCase() === lower)) {
+      existing.push(cleaned);
+      try {
+        window.localStorage.setItem(
+          INVITED_SEEN_STORAGE_KEY,
+          JSON.stringify(existing)
+        );
+      } catch (_err) {
+        // Bỏ qua an toàn nếu trình duyệt chặn localStorage
       }
-      currentWishes = baseWishes;
-      renderGuestbook(currentWishes);
+    }
+  }
+
+  function saveMarqueeWishesToStorage() {
+    const wishesOnly = [];
+    marqueePool.forEach((entry) => {
+      if (entry.wish) {
+        wishesOnly.push({ name: entry.name, wish: entry.wish });
+      }
+    });
+    try {
+      window.localStorage.setItem(
+        WISHES_STORAGE_KEY,
+        JSON.stringify(wishesOnly)
+      );
+    } catch (_err) {
+      // Bỏ qua an toàn nếu trình duyệt chặn localStorage
+    }
+  }
+
+  function renderFloatItemContent(el, entry) {
+    if (!el || !entry) return;
+    el.textContent = "";
+    el.classList.toggle("is-guest-only", !entry.wish);
+
+    const dot = document.createElement("span");
+    dot.className = "wish-marquee-dot";
+    dot.setAttribute("aria-hidden", "true");
+    dot.textContent = "✦";
+    el.appendChild(dot);
+
+    const nameEl = document.createElement("strong");
+    nameEl.className = "wish-marquee-name";
+    nameEl.textContent = entry.name;
+    el.appendChild(nameEl);
+
+    if (entry.wish) {
+      const sepEl = document.createElement("span");
+      sepEl.className = "wish-marquee-sep";
+      sepEl.textContent = " - ";
+
+      const wishEl = document.createElement("span");
+      wishEl.className = "wish-marquee-text";
+      wishEl.textContent = entry.wish;
+
+      el.appendChild(sepEl);
+      el.appendChild(wishEl);
+    }
+  }
+
+  function upsertMarqueePerson(rawName, rawWish, options) {
+    const opts = options || {};
+    const name = normalizeGuestName(rawName);
+    const wish = normalizeWishText(rawWish);
+    if (!name) return null;
+
+    const defaultName = normalizeGuestName(config.defaultGuestName || "Bạn").toLowerCase();
+    if (!wish && name.toLowerCase() === defaultName) return null;
+
+    const id = getGuestPersonId(name);
+    let entry = marqueePool.get(id);
+
+    if (entry) {
+      entry.name = name;
+      if (wish || opts.allowClearWish) {
+        entry.wish = wish;
+      }
+      // Nếu người này đang trôi trên màn hình, cập nhật ngay tại chỗ (không tạo bản trùng)
+      if (entry.activeEl) {
+        renderFloatItemContent(entry.activeEl, entry);
+      } else if (opts.prioritizeNow) {
+        entry.nextEligibleAt = 0;
+        marqueeQueueIds = [
+          id,
+          ...marqueeQueueIds.filter((queuedId) => queuedId !== id),
+        ];
+        marqueeCursor = 0;
+      }
+      return entry;
+    }
+
+    entry = {
+      id,
+      name,
+      wish,
+      activeEl: null,
+      activeFinishTimer: null,
+      nextEligibleAt: 0,
+      lastLane: -1,
+    };
+    marqueePool.set(id, entry);
+    if (opts.prioritizeNow) {
+      marqueeQueueIds.unshift(id);
+      marqueeCursor = 0;
+    } else {
+      marqueeQueueIds.push(id);
+    }
+    return entry;
+  }
+
+  function ensureMarqueeLanes(desiredCount) {
+    if (!els.wishMarqueeLanes) return;
+    if (marqueeLaneEls.length === desiredCount) return;
+
+    // Thu gọn an toàn nếu đổi từ 4 -> 5 dòng mà không phá các phần tử đang trôi
+    if (marqueeLaneEls.length < desiredCount) {
+      for (let i = marqueeLaneEls.length; i < desiredCount; i += 1) {
+        const profile =
+          MARQUEE_LANE_PROFILES[i % MARQUEE_LANE_PROFILES.length];
+        const laneEl = document.createElement("div");
+        laneEl.className = "wish-marquee-lane";
+        laneEl.style.setProperty("--lane-opacity", profile.opacity);
+        laneEl.style.setProperty("--lane-blur", profile.blur);
+        els.wishMarqueeLanes.appendChild(laneEl);
+        marqueeLaneEls.push(laneEl);
+        marqueeLaneFreeAt.push(0);
+      }
+    }
+  }
+
+  function renderReducedMotionMarquee() {
+    if (!els.wishMarqueeLanes) return;
+    els.wishMarqueeLanes.textContent = "";
+    marqueeLaneEls = [];
+    marqueeLaneFreeAt = [];
+    const frag = document.createDocumentFragment();
+    marqueeQueueIds.forEach((id) => {
+      const entry = marqueePool.get(id);
+      if (!entry) return;
+      const lane = document.createElement("div");
+      lane.className = "wish-marquee-lane";
+      const item = document.createElement("span");
+      item.className = "wish-float-item";
+      renderFloatItemContent(item, entry);
+      lane.appendChild(item);
+      frag.appendChild(lane);
+    });
+    els.wishMarqueeLanes.appendChild(frag);
+  }
+
+  function pickAvailableLane(entry, now) {
+    const count = marqueeLaneEls.length;
+    if (count === 0) return -1;
+
+    const candidates = [];
+    for (let i = 0; i < count; i += 1) {
+      if ((marqueeLaneFreeAt[i] || 0) <= now) {
+        candidates.push(i);
+      }
+    }
+    if (candidates.length === 0) return -1;
+
+    // Ưu tiên làn khác lần gần nhất của chính người đó và khác làn vừa thả
+    const preferred = candidates.filter(
+      (idx) => idx !== entry.lastLane && idx !== marqueeLastLane
+    );
+    const pool =
+      preferred.length > 0
+        ? preferred
+        : candidates.filter((idx) => idx !== marqueeLastLane);
+    const list = pool.length > 0 ? pool : candidates;
+    return list[0];
+  }
+
+  function launchFloatingEntry(entry, laneIdx, now) {
+    const laneEl = marqueeLaneEls[laneIdx];
+    if (!laneEl || entry.activeEl) return;
+
+    const stageW =
+      (els.wishMarquee && els.wishMarquee.clientWidth) ||
+      Math.min(window.innerWidth || 900, 916);
+    const charLen =
+      entry.name.length + (entry.wish ? entry.wish.length + 3 : 2);
+    const estItemW = Math.max(96, charLen * 9 + 36);
+    const endX = stageW + 56;
+    const totalTravel = stageW + estItemW + 72;
+
+    const profile =
+      MARQUEE_LANE_PROFILES[laneIdx % MARQUEE_LANE_PROFILES.length];
+    const baseMs = Math.max(8500, Math.min(12500, (totalTravel / 96) * 1000));
+    const durationMs = Math.round(baseMs * profile.speed);
+    const repeatMs = getMarqueeRepeatMs();
+
+    const itemEl = document.createElement("span");
+    itemEl.className = "wish-float-item";
+    itemEl.style.setProperty("--float-duration", `${durationMs}ms`);
+    itemEl.style.setProperty("--float-end-x", `${endX}px`);
+    renderFloatItemContent(itemEl, entry);
+
+    entry.activeEl = itemEl;
+    entry.lastLane = laneIdx;
+    entry.nextEligibleAt = now + Math.max(repeatMs, durationMs + 500);
+    marqueeLastLane = laneIdx;
+
+    const clearanceMs = Math.round(
+      ((estItemW + 90) / Math.max(1, totalTravel)) * durationMs
+    );
+    marqueeLaneFreeAt[laneIdx] = now + Math.max(1200, clearanceMs);
+
+    const staggerMs = marqueePool.size <= 4 ? 2200 : 1300;
+    marqueeNextGlobalLaunchAt = now + staggerMs;
+
+    function finishEntry() {
+      if (entry.activeFinishTimer) {
+        window.clearTimeout(entry.activeFinishTimer);
+        entry.activeFinishTimer = null;
+      }
+      if (entry.activeEl === itemEl) {
+        entry.activeEl = null;
+      }
+      if (itemEl.parentNode) {
+        itemEl.parentNode.removeChild(itemEl);
+      }
+    }
+
+    itemEl.addEventListener("animationend", finishEntry);
+    entry.activeFinishTimer = window.setTimeout(finishEntry, durationMs + 250);
+    laneEl.appendChild(itemEl);
+  }
+
+  function tickMarqueeScheduler() {
+    marqueeSchedulerTimer = null;
+    if (!els.wishMarquee || els.wishMarquee.hidden || marqueePool.size === 0) {
       return;
     }
 
-    if (els.guestbookStatus) {
-      els.guestbookStatus.textContent = "Đang tải lời chúc mới nhất...";
-      els.guestbookStatus.hidden = false;
+    const prefersReducedMotion =
+      window.matchMedia &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (prefersReducedMotion) return;
+
+    if (!document.hidden) {
+      const now = Date.now();
+      if (now >= marqueeNextGlobalLaunchAt) {
+        const total = marqueeQueueIds.length;
+        for (let step = 0; step < total; step += 1) {
+          const idx = (marqueeCursor + step) % total;
+          const entry = marqueePool.get(marqueeQueueIds[idx]);
+          if (!entry || entry.activeEl || now < entry.nextEligibleAt) {
+            continue;
+          }
+          const laneIdx = pickAvailableLane(entry, now);
+          if (laneIdx === -1) break;
+          launchFloatingEntry(entry, laneIdx, now);
+          marqueeCursor = (idx + 1) % total;
+          break;
+        }
+      }
     }
 
+    marqueeSchedulerTimer = window.setTimeout(tickMarqueeScheduler, 400);
+  }
+
+  function refreshWishMarqueeStage(immediateTick) {
+    if (!els.wishMarquee || !els.wishMarqueeLanes) return;
+
+    if (marqueePool.size === 0) {
+      if (marqueeSchedulerTimer) {
+        window.clearTimeout(marqueeSchedulerTimer);
+        marqueeSchedulerTimer = null;
+      }
+      els.wishMarquee.hidden = true;
+      return;
+    }
+
+    els.wishMarquee.hidden = false;
+
+    const prefersReducedMotion =
+      window.matchMedia &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (prefersReducedMotion) {
+      renderReducedMotionMarquee();
+      revealVisibleBlocks();
+      return;
+    }
+
+    const desiredLanes = marqueePool.size >= 5 ? 5 : 4;
+    ensureMarqueeLanes(desiredLanes);
+    revealVisibleBlocks();
+
+    if (immediateTick) {
+      marqueeNextGlobalLaunchAt = 0;
+      if (marqueeSchedulerTimer) {
+        window.clearTimeout(marqueeSchedulerTimer);
+        marqueeSchedulerTimer = null;
+      }
+      tickMarqueeScheduler();
+    } else if (!marqueeSchedulerTimer) {
+      tickMarqueeScheduler();
+    }
+  }
+
+  function syncGuestWishToMarquee(_storageKey, name, wish) {
+    recordSeenInvitedGuest(name);
+    upsertMarqueePerson(name, wish, {
+      allowClearWish: true,
+      prioritizeNow: true,
+    });
+    saveMarqueeWishesToStorage();
+    refreshWishMarqueeStage(true);
+  }
+
+  function seedInvitedGuestsAndLocalWishes() {
+    // 1) Danh sách khách mời cấu hình sẵn trong config.js
+    if (Array.isArray(config.invitedGuests)) {
+      config.invitedGuests.forEach((guest) => {
+        if (typeof guest === "string") {
+          upsertMarqueePerson(guest, "");
+        } else if (guest && typeof guest === "object") {
+          upsertMarqueePerson(guest.name || guest.ten, guest.wish || "");
+        }
+      });
+    }
+
+    // 2) Danh sách khách đã tạo link trong trang tao-link.html
+    readJsonArrayFromStorage(INVITE_HISTORY_STORAGE_KEY).forEach((item) => {
+      if (item && item.ten) {
+        upsertMarqueePerson(item.ten, "");
+      }
+    });
+
+    // 3) Các khách mở link cá nhân hóa ?ten=... đã ghi nhận
+    if (currentGuestContext.rawTen) {
+      recordSeenInvitedGuest(currentGuestContext.rawTen);
+    }
+    readJsonArrayFromStorage(INVITED_SEEN_STORAGE_KEY).forEach((guestName) => {
+      upsertMarqueePerson(guestName, "");
+    });
+
+    // 4) Tất cả RSVP & lời chúc đã lưu cục bộ (lời chúc tự ghép vào đúng tên người đó)
+    const rsvpStore = loadRsvpStore();
+    Object.keys(rsvpStore).forEach((storageKey) => {
+      const record = rsvpStore[storageKey];
+      if (record && record.name) {
+        upsertMarqueePerson(record.name, record.wish || "");
+      }
+    });
+
+    readJsonArrayFromStorage(WISHES_STORAGE_KEY).forEach((item) => {
+      if (item && item.name) {
+        upsertMarqueePerson(item.name, item.wish || "");
+      }
+    });
+  }
+
+  async function setupWishMarquee() {
+    if (!els.wishMarquee || !els.wishMarqueeLanes) return;
+
+    seedInvitedGuestsAndLocalWishes();
+    refreshWishMarqueeStage(true);
+
+    if (isPlaceholderEndpoint(RSVP_ENDPOINT)) return;
+
     try {
+      const separator = RSVP_ENDPOINT.includes("?") ? "&" : "?";
       const response = await fetchWithTimeout(
-        RSVP_ENDPOINT,
+        `${RSVP_ENDPOINT}${separator}action=wishes`,
         { method: "GET" },
         10000
       );
-      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      if (!response.ok) return;
       const data = await response.json();
-      const list = Array.isArray(data)
+      const serverList = Array.isArray(data)
         ? data
         : Array.isArray(data && data.wishes)
           ? data.wishes
           : [];
-      currentWishes = list;
-      renderGuestbook(currentWishes);
-    } catch (_err) {
-      currentWishes = [];
-      renderGuestbook([]);
-      if (els.guestbookStatus) {
-        els.guestbookStatus.textContent =
-          "Chưa tải được lời chúc từ máy chủ lúc này.";
-        els.guestbookStatus.hidden = false;
+      if (serverList.length > 0) {
+        serverList.forEach((item) => {
+          if (item && item.name) {
+            upsertMarqueePerson(item.name, item.wish || "");
+          }
+        });
+        saveMarqueeWishesToStorage();
+        refreshWishMarqueeStage(false);
       }
+    } catch (_err) {
+      // Giữ danh sách khách mời & lời chúc cục bộ nếu mất kết nối
     }
   }
 
@@ -908,6 +1347,9 @@
     const attending = isAttendingStatus(getSelectedRsvpStatus());
     els.rsvpGuestsWrap.hidden = !attending;
     els.rsvpGuests.disabled = !attending;
+    if (attending) {
+      revealVisibleBlocks();
+    }
   }
 
   function loadRsvpStore() {
@@ -984,6 +1426,7 @@
 
     els.rsvpForm.hidden = true;
     els.rsvpConfirmedBox.hidden = false;
+    revealVisibleBlocks();
   }
 
   function populateFormFromRecord(record) {
@@ -1080,7 +1523,7 @@
       await submitRsvpPayload(payload);
       saveRsvpRecord(payload);
       renderConfirmedState(payload);
-      upsertOwnOptimisticWish(name, wish);
+      syncGuestWishToMarquee(currentGuestContext.storageKey, name, wish);
       if (attending) {
         fireGraduationConfetti();
       }
@@ -1115,6 +1558,7 @@
         if (saved) populateFormFromRecord(saved);
         if (els.rsvpConfirmedBox) els.rsvpConfirmedBox.hidden = true;
         els.rsvpForm.hidden = false;
+        revealVisibleBlocks();
       });
     }
 
@@ -1273,43 +1717,169 @@
     });
   }
 
-  function revealVisibleBlocks() {
-    const blocks = document.querySelectorAll(".reveal-block");
-    const vh = window.innerHeight || document.documentElement.clientHeight || 800;
-    blocks.forEach((el) => {
-      const rect = el.getBoundingClientRect();
-      if (rect.top < vh * 0.96) {
-        el.classList.add("is-visible");
-      }
-    });
+  let revealTickScheduled = false;
+
+  function evaluateBlockRevealState(el, vh, isDesktopSpread, atTop, atBottom) {
+    if (!el || el.hidden || el.offsetParent === null) {
+      return { visible: false, above: false };
+    }
+    const rect = el.getBoundingClientRect();
+    if (rect.height <= 0 && rect.width <= 0) {
+      return { visible: false, above: false };
+    }
+
+    // Luôn giữ sắc nét khối chứa ô đang nhập liệu (tránh mờ khi mở bàn phím)
+    if (
+      document.activeElement &&
+      typeof el.contains === "function" &&
+      el.contains(document.activeElement)
+    ) {
+      return { visible: true, above: false };
+    }
+
+    // Desktop >= 860px: cột phải màn hình đầu (.hero-editorial-side) giữ rõ khi ở đầu trang
+    if (
+      isDesktopSpread &&
+      atTop &&
+      typeof el.closest === "function" &&
+      el.closest(".hero-editorial-side") &&
+      rect.top >= -8 &&
+      rect.bottom <= vh + 24
+    ) {
+      return { visible: true, above: false };
+    }
+
+    // Cuối trang: luôn làm rõ các khối cuối trang đang trong vùng nhìn
+    if (atBottom && rect.top < vh && rect.bottom > vh * 0.18) {
+      return { visible: true, above: false };
+    }
+
+    const wasVisible = el.classList.contains("is-visible");
+    const centerY = (rect.top + rect.bottom) * 0.5;
+    const isShort = rect.height <= vh * 0.34;
+
+    // Siêu sát mép trên: chỉ mờ nhẹ khi khối đã bắt đầu trượt khuất qua mép trên
+    const goneAbove = wasVisible
+      ? rect.top < -14 && rect.bottom < vh * 0.22
+      : rect.top < -4 && rect.bottom < vh * 0.28;
+
+    if (goneAbove) {
+      return { visible: false, above: true };
+    }
+
+    // Siêu sát mép dưới: chỉ mờ nhẹ khi khối còn chạm/khuất sát mép dưới màn hình
+    const stillBelow = isShort
+      ? wasVisible
+        ? rect.bottom > vh + 14
+        : rect.bottom > vh - 4
+      : wasVisible
+        ? rect.top > vh * 0.92
+        : rect.top > vh * 0.82 && centerY > vh * 0.94;
+
+    if (stillBelow) {
+      return { visible: false, above: false };
+    }
+
+    return { visible: true, above: false };
   }
 
-  function setupScrollReveal() {
+  function revealVisibleBlocks() {
+    if (document.body.classList.contains("is-cover-locked")) return;
+
     const blocks = document.querySelectorAll(".reveal-block");
     if (blocks.length === 0) return;
 
     const prefersReducedMotion =
       window.matchMedia &&
       window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-
-    if (prefersReducedMotion || typeof window.IntersectionObserver !== "function") {
-      blocks.forEach((el) => el.classList.add("is-visible"));
+    if (prefersReducedMotion) {
+      blocks.forEach((el) => {
+        el.classList.add("is-visible");
+        el.classList.remove("is-above");
+      });
       return;
     }
 
-    const observer = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((entry) => {
-          if (entry.isIntersecting) {
-            entry.target.classList.add("is-visible");
-            observer.unobserve(entry.target);
-          }
-        });
-      },
-      { threshold: 0.08, rootMargin: "0px 0px -30px 0px" }
-    );
+    const vh =
+      window.innerHeight || document.documentElement.clientHeight || 800;
+    const isDesktopSpread =
+      window.matchMedia && window.matchMedia("(min-width: 860px)").matches;
+    const scrollY = window.scrollY || 0;
+    const docHeight = document.documentElement.scrollHeight || 0;
+    const atTop = scrollY <= 10;
+    const atBottom = scrollY + vh >= docHeight - 8;
 
-    blocks.forEach((el) => observer.observe(el));
+    let anyOnScreenVisible = false;
+    let closestOnScreen = null;
+    let closestDist = Infinity;
+    const focusY = vh * 0.48;
+
+    blocks.forEach((el) => {
+      const state = evaluateBlockRevealState(
+        el,
+        vh,
+        isDesktopSpread,
+        atTop,
+        atBottom
+      );
+      el.classList.toggle("is-visible", state.visible);
+      el.classList.toggle("is-above", !state.visible && state.above);
+
+      if (!el.hidden && el.offsetParent !== null) {
+        const rect = el.getBoundingClientRect();
+        const inViewport =
+          rect.height > 0 && rect.bottom > 24 && rect.top < vh - 24;
+        if (inViewport) {
+          if (state.visible) {
+            anyOnScreenVisible = true;
+          } else {
+            const centerY = (rect.top + rect.bottom) * 0.5;
+            const dist = Math.abs(centerY - focusY);
+            if (dist < closestDist) {
+              closestDist = dist;
+              closestOnScreen = el;
+            }
+          }
+        }
+      }
+    });
+
+    // Bảo đảm không bao giờ xảy ra tình trạng mờ cả màn hình khi đang cuộn qua vùng trống giữa 2 phần
+    const heroCard = document.querySelector(".hero-card-graphic");
+    const heroCardCoversScreen =
+      heroCard &&
+      heroCard.getBoundingClientRect().bottom > vh * 0.55 &&
+      heroCard.getBoundingClientRect().top < vh * 0.45;
+
+    if (!anyOnScreenVisible && !heroCardCoversScreen && closestOnScreen) {
+      closestOnScreen.classList.add("is-visible");
+      closestOnScreen.classList.remove("is-above");
+    }
+  }
+
+  function scheduleRevealCheck() {
+    if (revealTickScheduled) return;
+    revealTickScheduled = true;
+    window.requestAnimationFrame(() => {
+      revealTickScheduled = false;
+      revealVisibleBlocks();
+    });
+  }
+
+  function setupScrollReveal() {
+    const prefersReducedMotion =
+      window.matchMedia &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    if (prefersReducedMotion) {
+      document.querySelectorAll(".reveal-block").forEach((el) => {
+        el.classList.add("is-visible");
+      });
+      return;
+    }
+
+    window.addEventListener("scroll", scheduleRevealCheck, { passive: true });
+    window.addEventListener("resize", scheduleRevealCheck, { passive: true });
     revealVisibleBlocks();
   }
 
@@ -1323,14 +1893,11 @@
     if (els.btnCopyAddress) {
       els.btnCopyAddress.addEventListener("click", handleCopyAddress);
     }
+    if (els.btnCopyMapsUrl) {
+      els.btnCopyMapsUrl.addEventListener("click", handleCopyMapsUrl);
+    }
     if (els.btnReplayCover) {
       els.btnReplayCover.addEventListener("click", replayEnvelope);
-    }
-    if (els.guestbookMoreBtn) {
-      els.guestbookMoreBtn.addEventListener("click", () => {
-        showAllWishes = !showAllWishes;
-        renderGuestbook(currentWishes);
-      });
     }
   }
 
@@ -1343,7 +1910,7 @@
     setupAvatarImage();
     setupBackgroundMusic();
     setupRsvpSection();
-    setupGuestbook();
+    setupWishMarquee();
     setupAlbumSection();
     setupScrollReveal();
     bindEvents();

@@ -18,6 +18,6 @@ Web app thiệp mời tốt nghiệp cá nhân hóa cho **Phan Thế Phong** (Si
    - Đặt ảnh chân dung tỷ lệ dọc `3:4` vào cùng thư mục dự án và đặt tên `avatar.jpg`.
    - Đặt file nhạc nền nhẹ nhàng vào cùng thư mục và đặt tên `music.mp3` (nhạc tự phát khi khách bấm **"Mở thiệp"**).
 2. **Cập nhật ngày giờ & địa điểm:** Mở file `config.js` và sửa các trường `dateTimeDisplay`, `calendarStartISO`, `calendarEndISO`, `locationDisplay` và `mapsQuery`.
-3. **Kết nối RSVP & Lưu bút realtime với Google Sheets:** Mở Google Sheets → **Tiện ích mở rộng → Apps Script**, dán cả hàm `doPost(e)` và `doGet(e)` rồi triển khai **Ứng dụng web** (Quyền truy cập: *Bất kỳ ai*), sau đó dán URL `/exec` vào biến `RSVP_ENDPOINT` ở đầu file `invite.js`.
+3. **Kết nối RSVP & Dải lời chúc chạy ngang với Google Sheets:** Mở Google Sheets → **Tiện ích mở rộng → Apps Script**, dán hàm `doPost(e)` (ghi RSVP + lời chúc) cùng `doGet(e)` (trả về danh sách toàn bộ lời chúc đã xác nhận) rồi triển khai **Ứng dụng web** (Quyền truy cập: *Bất kỳ ai*), sau đó dán URL `/exec` vào biến `RSVP_ENDPOINT` ở đầu file `invite.js`.
 4. **Cập nhật Album ảnh sau buổi lễ:** Dán link Google Photos hoặc Google Drive vào biến `PHOTO_ALBUM_URL` ở đầu file `invite.js` (và đặt `highlight-1.jpg` ... `highlight-4.jpg` nếu muốn hiển thị ảnh preview).
 5. **Đưa lên GitHub Pages:** Push toàn bộ file lên repository GitHub, vào **Settings → Pages**, chọn nhánh `main` và thư mục `/ (root)` rồi bấm **Save**.
