@@ -119,6 +119,7 @@
   let marqueeQueueIds = [];
   let marqueeLaneEls = [];
   let marqueeLaneFreeAt = [];
+  let marqueeLaneBag = [];
   let marqueeSchedulerTimer = null;
   let marqueeCursor = 0;
   let marqueeLastLane = -1;
@@ -1262,6 +1263,7 @@
     els.wishMarqueeLanes.textContent = "";
     marqueeLaneEls = [];
     marqueeLaneFreeAt = [];
+    marqueeLaneBag = [];
     const frag = document.createDocumentFragment();
     marqueeQueueIds.forEach((id) => {
       const entry = marqueePool.get(id);
@@ -1277,19 +1279,60 @@
     els.wishMarqueeLanes.appendChild(frag);
   }
 
+  function refillMarqueeLaneBag(count) {
+    const nextBag = [];
+    for (let i = 0; i < count; i += 1) {
+      nextBag.push(i);
+    }
+    for (let i = nextBag.length - 1; i > 0; i -= 1) {
+      const j = Math.floor(Math.random() * (i + 1));
+      const tmp = nextBag[i];
+      nextBag[i] = nextBag[j];
+      nextBag[j] = tmp;
+    }
+    if (nextBag.length > 1 && nextBag[0] === marqueeLastLane) {
+      const swapIdx = 1 + Math.floor(Math.random() * (nextBag.length - 1));
+      const tmp = nextBag[0];
+      nextBag[0] = nextBag[swapIdx];
+      nextBag[swapIdx] = tmp;
+    }
+    marqueeLaneBag = nextBag;
+  }
+
   function pickAvailableLane(entry, now) {
     const count = marqueeLaneEls.length;
     if (count === 0) return -1;
 
+    if (marqueeLaneBag.length === 0) {
+      refillMarqueeLaneBag(count);
+    }
+
+    const isFree = (idx) => (marqueeLaneFreeAt[idx] || 0) <= now;
+
+    // Ưu tiên rút từ túi 5 dòng đã xáo trộn ngẫu nhiên để luôn phủ đều cả 5 dòng 1..5
+    let bagPos = marqueeLaneBag.findIndex(
+      (idx) => isFree(idx) && idx !== marqueeLastLane && idx !== entry.lastLane
+    );
+    if (bagPos === -1) {
+      bagPos = marqueeLaneBag.findIndex(
+        (idx) => isFree(idx) && idx !== marqueeLastLane
+      );
+    }
+    if (bagPos === -1) {
+      bagPos = marqueeLaneBag.findIndex((idx) => isFree(idx));
+    }
+    if (bagPos !== -1) {
+      return marqueeLaneBag.splice(bagPos, 1)[0];
+    }
+
     const candidates = [];
     for (let i = 0; i < count; i += 1) {
-      if ((marqueeLaneFreeAt[i] || 0) <= now) {
+      if (isFree(i)) {
         candidates.push(i);
       }
     }
     if (candidates.length === 0) return -1;
 
-    // Chọn ngẫu nhiên đều trên cả 5 dòng, tránh trùng dòng vừa thả & dòng trước của chính người đó
     const preferred = candidates.filter(
       (idx) => idx !== entry.lastLane && idx !== marqueeLastLane
     );
