@@ -220,6 +220,7 @@ a {
   display: flex;
   align-items: center;
   justify-content: center;
+  perspective: 1100px;
   z-index: 2;
   transition: transform 0.62s cubic-bezier(0.22, 1, 0.36, 1),
     opacity 0.52s ease;
@@ -246,6 +247,86 @@ a {
   box-shadow:
     0 28px 64px -14px rgba(0, 6, 18, 0.8),
     0 0 0 1px rgba(212, 175, 55, 0.32);
+  transform-origin: center center;
+  will-change: transform;
+  animation: envelopeGentleSway 5.8s ease-in-out infinite;
+}
+
+.envelope-overlay.is-opened .envelope-shell {
+  animation-play-state: paused;
+}
+
+.ambient-glitter-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 55;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.ambient-glitter-flake {
+  position: absolute;
+  top: -10px;
+  left: var(--glitter-left, 50%);
+  width: var(--glitter-size, 4px);
+  height: var(--glitter-size, 4px);
+  border-radius: 50%;
+  background: var(--glitter-color, #d4af37);
+  box-shadow: 0 0 6px rgba(212, 175, 55, 0.62);
+  opacity: 0;
+  will-change: transform, opacity;
+  animation: ambientGlitterFall var(--glitter-duration, 4.2s) ease-in-out
+    var(--glitter-delay, 0s) forwards;
+}
+
+.ambient-glitter-flake.is-diamond {
+  border-radius: 1px;
+}
+
+@keyframes ambientGlitterFall {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0) rotate(0deg) scale(0.6);
+  }
+  18% {
+    opacity: var(--glitter-opacity, 0.78);
+  }
+  52% {
+    opacity: 0.4;
+    transform: translate3d(var(--glitter-drift-mid, 10px), 44vh, 0)
+      rotate(140deg) scale(1);
+  }
+  78% {
+    opacity: var(--glitter-opacity, 0.76);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(var(--glitter-drift-end, -8px), 88vh, 0)
+      rotate(280deg) scale(0.5);
+  }
+}
+
+@keyframes envelopeGentleSway {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) rotateZ(0deg) rotateY(0deg);
+  }
+  25% {
+    transform: translate3d(5px, -3px, 0) rotateZ(0.85deg) rotateY(2.2deg);
+  }
+  50% {
+    transform: translate3d(0, 2px, 0) rotateZ(0deg) rotateY(0deg);
+  }
+  75% {
+    transform: translate3d(-5px, -3px, 0) rotateZ(-0.85deg) rotateY(-2.2deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .envelope-shell,
+  .ambient-glitter-flake {
+    animation: none;
+  }
 }
 
 /* Text zone printed on the white letter card peeking out of the envelope (30% .. 37%) */
@@ -578,8 +659,8 @@ body:not(.is-cover-locked) .invite-flow {
   opacity: 0;
 }
 
-.story-hero.is-opening-reveal .photo-frame::after {
-  animation: goldFoilSweep 1.25s cubic-bezier(0.22, 1, 0.36, 1) 0.12s forwards;
+.photo-frame.is-glinting::after {
+  animation: goldFoilSweep 1.25s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 .story-hero.is-opening-reveal .hero-card-text-zone > * {
@@ -1065,6 +1146,26 @@ body:not(.is-cover-locked) .invite-flow {
   font-size: 13px;
   font-weight: 600;
   color: var(--uth-navy-deep);
+}
+
+.rsvp-question-label {
+  margin: 0;
+  font-size: 14.5px;
+  font-weight: 600;
+  line-height: 1.5;
+  color: var(--uth-navy-deep);
+}
+
+.rsvp-guest-name-highlight {
+  font-family: var(--font-serif);
+  font-size: clamp(20px, 5vw, 24px);
+  font-weight: 700;
+  color: var(--uth-navy);
+  letter-spacing: -0.01em;
+}
+
+.rsvp-guest-name-highlight[hidden] {
+  display: none;
 }
 
 .rsvp-optional {

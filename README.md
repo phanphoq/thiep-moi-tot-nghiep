@@ -21,3 +21,7 @@ Web app thiệp mời tốt nghiệp cá nhân hóa cho **Phan Thế Phong** (Si
 3. **Kết nối RSVP & Dải lời chúc chạy ngang với Google Sheets:** Mở Google Sheets → **Tiện ích mở rộng → Apps Script**, dán hàm `doPost(e)` (ghi RSVP + lời chúc) cùng `doGet(e)` (trả về danh sách toàn bộ lời chúc đã xác nhận) rồi triển khai **Ứng dụng web** (Quyền truy cập: *Bất kỳ ai*), sau đó dán URL `/exec` vào biến `RSVP_ENDPOINT` ở đầu file `invite.js`.
 4. **Cập nhật Album ảnh sau buổi lễ:** Dán link Google Photos hoặc Google Drive vào biến `PHOTO_ALBUM_URL` ở đầu file `invite.js` (và đặt `highlight-1.jpg` ... `highlight-4.jpg` nếu muốn hiển thị ảnh preview).
 5. **Đưa lên GitHub Pages:** Push toàn bộ file lên repository GitHub, vào **Settings → Pages**, chọn nhánh `main` và thư mục `/ (root)` rồi bấm **Save**.
+
+## Bản quyền âm nhạc
+
+- Nhạc nền `music.mp3`: **"Heartwarming"** — Kevin MacLeod (`incompetech.com`), cấp phép theo [Creative Commons: By Attribution 4.0 License](https://creativecommons.org/licenses/by/4.0/).

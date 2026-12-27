@@ -45,8 +45,8 @@
   </head>
 
   <body class="is-cover-locked">
-    <!-- Nhạc nền & nút đĩa nhạc nổi -->
-    <audio id="bg-music" src="music.mp3" loop preload="none"></audio>
+    <!-- Nhạc nền ("Heartwarming" by Kevin MacLeod, incompetech.com — CC BY 4.0) & nút đĩa nhạc nổi -->
+    <audio id="bg-music" src="music.mp3" loop autoplay preload="auto"></audio>
     <button
       id="music-toggle-btn"
       type="button"
@@ -474,7 +474,7 @@
         </div>
 
         <form id="rsvp-form" class="rsvp-form-clean" novalidate>
-          <div class="rsvp-field reveal-block">
+          <div id="rsvp-name-field" class="rsvp-field reveal-block">
             <label for="rsvp-name" class="rsvp-label">Tên của bạn</label>
             <input
               id="rsvp-name"
@@ -492,7 +492,14 @@
           </div>
 
           <div class="rsvp-field reveal-block">
-            <span class="rsvp-label">Bạn sẽ tham dự chứ?</span>
+            <p id="rsvp-question" class="rsvp-question-label">
+              <strong
+                id="rsvp-guest-name-display"
+                class="rsvp-guest-name-highlight"
+                hidden
+              ></strong
+              ><span id="rsvp-question-suffix">Bạn sẽ tham dự chứ?</span>
+            </p>
             <div
               class="rsvp-status-grid"
               role="radiogroup"
@@ -535,18 +542,6 @@
                 </span>
               </label>
             </div>
-          </div>
-
-          <div id="rsvp-guests-wrap" class="rsvp-field reveal-block">
-            <label for="rsvp-guests" class="rsvp-label"
-              >Số lượng người tham dự</label
-            >
-            <select id="rsvp-guests" class="rsvp-input" name="guests">
-              <option value="1">1 người</option>
-              <option value="2">2 người</option>
-              <option value="3">3 người</option>
-              <option value="4">4 người</option>
-            </select>
           </div>
 
           <div class="rsvp-field reveal-block">

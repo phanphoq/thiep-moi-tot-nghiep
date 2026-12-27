@@ -60,10 +60,11 @@
     btnCallHost: document.getElementById("btn-call-host"),
     btnReplayCover: document.getElementById("btn-replay-cover"),
     rsvpForm: document.getElementById("rsvp-form"),
+    rsvpNameField: document.getElementById("rsvp-name-field"),
     rsvpName: document.getElementById("rsvp-name"),
     rsvpNameError: document.getElementById("rsvp-name-error"),
-    rsvpGuestsWrap: document.getElementById("rsvp-guests-wrap"),
-    rsvpGuests: document.getElementById("rsvp-guests"),
+    rsvpGuestNameDisplay: document.getElementById("rsvp-guest-name-display"),
+    rsvpQuestionSuffix: document.getElementById("rsvp-question-suffix"),
     rsvpWish: document.getElementById("rsvp-wish"),
     rsvpSubmitError: document.getElementById("rsvp-submit-error"),
     rsvpSubmitBtn: document.getElementById("rsvp-submit-btn"),
@@ -90,8 +91,16 @@
   let hasOpened = false;
   const copyResetTimers = new WeakMap();
   let musicManuallyMuted = false;
+  let musicUnlockBound = false;
   let shimmerRafId = null;
   let shimmerCanvasEl = null;
+  let ambientGlitterLayerEl = null;
+  let ambientGlitterInitialTimer = null;
+  let ambientGlitterInterval = null;
+  const AMBIENT_GLITTER_INTERVAL_MS = 5000;
+  let photoGlintTimer = null;
+  const PHOTO_GLINT_INTERVAL_MS = 30000;
+  const MUSIC_UNLOCK_EVENTS = ["pointerdown", "touchstart", "click", "keydown"];
   let autoScrollRafId = null;
   let autoScrollStartTimer = null;
   let autoScrollActive = false;
@@ -213,6 +222,10 @@
     if (els.rsvpName && rawTen) {
       els.rsvpName.value = rawTen;
     }
+    if (els.rsvpNameField) {
+      els.rsvpNameField.hidden = Boolean(rawTen);
+    }
+    syncRsvpQuestionHeading(rawTen);
 
     const ownerName = config.ownerName || "Phan Thế Phong";
     document.title = `${xung} ${ten} — Lễ Tốt Nghiệp | ${ownerName} (UTH)`;
@@ -406,9 +419,46 @@
     els.musicToggleBtn.setAttribute("aria-pressed", String(isPlaying));
   }
 
+  function detachMusicAutoplayUnlock() {
+    if (!musicUnlockBound) return;
+    musicUnlockBound = false;
+    MUSIC_UNLOCK_EVENTS.forEach((evt) => {
+      window.removeEventListener(evt, handleFirstGestureMusicUnlock, true);
+    });
+  }
+
+  function handleFirstGestureMusicUnlock(event) {
+    if (musicManuallyMuted) {
+      detachMusicAutoplayUnlock();
+      return;
+    }
+    if (
+      els.musicToggleBtn &&
+      event &&
+      event.target &&
+      (event.target === els.musicToggleBtn ||
+        (typeof els.musicToggleBtn.contains === "function" &&
+          els.musicToggleBtn.contains(event.target)))
+    ) {
+      return;
+    }
+    startBackgroundMusic();
+  }
+
+  function attachMusicAutoplayUnlock() {
+    if (musicUnlockBound || musicManuallyMuted) return;
+    musicUnlockBound = true;
+    MUSIC_UNLOCK_EVENTS.forEach((evt) => {
+      window.addEventListener(evt, handleFirstGestureMusicUnlock, {
+        capture: true,
+        passive: true,
+      });
+    });
+  }
+
   function startBackgroundMusic() {
     const audio = els.bgMusic;
-    if (!audio) return;
+    if (!audio || musicManuallyMuted || typeof audio.play !== "function") return;
     audio.volume = DEFAULT_MUSIC_VOLUME;
 
     try {
@@ -417,15 +467,24 @@
         playPromise
           .then(() => {
             syncMusicButtonState(true);
+            detachMusicAutoplayUnlock();
           })
           .catch(() => {
             syncMusicButtonState(false);
+            attachMusicAutoplayUnlock();
           });
       } else {
-        syncMusicButtonState(!audio.paused);
+        const playing = !audio.paused;
+        syncMusicButtonState(playing);
+        if (playing) {
+          detachMusicAutoplayUnlock();
+        } else {
+          attachMusicAutoplayUnlock();
+        }
       }
     } catch (_err) {
       syncMusicButtonState(false);
+      attachMusicAutoplayUnlock();
     }
   }
 
@@ -436,19 +495,105 @@
 
     audio.volume = DEFAULT_MUSIC_VOLUME;
 
-    audio.addEventListener("play", () => syncMusicButtonState(true));
+    audio.addEventListener("play", () => {
+      syncMusicButtonState(true);
+      detachMusicAutoplayUnlock();
+    });
     audio.addEventListener("pause", () => syncMusicButtonState(false));
-    audio.addEventListener("error", () => syncMusicButtonState(false));
+    audio.addEventListener("error", () => {
+      syncMusicButtonState(false);
+      detachMusicAutoplayUnlock();
+    });
 
     btn.addEventListener("click", () => {
       if (!audio.paused) {
         musicManuallyMuted = true;
+        detachMusicAutoplayUnlock();
         audio.pause();
         return;
       }
       musicManuallyMuted = false;
       startBackgroundMusic();
     });
+
+    // Tự phát nhạc ngay khi vừa vào trang; gắn sẵn bộ mở khóa ở thao tác đầu tiên
+    // phòng trường hợp trình duyệt chặn autoplay khi chưa có tương tác
+    if (typeof audio.play === "function") {
+      attachMusicAutoplayUnlock();
+      startBackgroundMusic();
+    }
+  }
+
+  function spawnAmbientGlitterPinch() {
+    if (document.hidden || !document.body) return;
+    const prefersReducedMotion =
+      window.matchMedia &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (prefersReducedMotion) return;
+
+    if (!ambientGlitterLayerEl) {
+      ambientGlitterLayerEl = document.createElement("div");
+      ambientGlitterLayerEl.className = "ambient-glitter-layer";
+      ambientGlitterLayerEl.setAttribute("aria-hidden", "true");
+      document.body.appendChild(ambientGlitterLayerEl);
+    }
+
+    // Tông vàng kim ấm nổi rõ dịu mắt trên cả nền xanh phong bì lẫn nền giấy kem thiệp mời
+    const palette = ["#D4AF37", "#E6BE53", "#C59624", "#F0D78C"];
+    const flakeCount = 8;
+
+    for (let i = 0; i < flakeCount; i += 1) {
+      const flake = document.createElement("span");
+      const isDiamond = i % 2 === 1;
+      flake.className = isDiamond
+        ? "ambient-glitter-flake is-diamond"
+        : "ambient-glitter-flake";
+
+      const leftPct = 8 + Math.random() * 84;
+      const sizePx = (2.6 + Math.random() * 2.4).toFixed(1);
+      const durationSec = (3.6 + Math.random() * 1.4).toFixed(2);
+      const delaySec = (Math.random() * 0.7).toFixed(2);
+      const driftMid = `${Math.round(Math.random() * 34 - 17)}px`;
+      const driftEnd = `${Math.round(Math.random() * 44 - 22)}px`;
+      const opacityVal = (0.55 + Math.random() * 0.28).toFixed(2);
+
+      flake.style.setProperty("--glitter-left", `${leftPct.toFixed(1)}%`);
+      flake.style.setProperty("--glitter-size", `${sizePx}px`);
+      flake.style.setProperty("--glitter-duration", `${durationSec}s`);
+      flake.style.setProperty("--glitter-delay", `${delaySec}s`);
+      flake.style.setProperty("--glitter-drift-mid", driftMid);
+      flake.style.setProperty("--glitter-drift-end", driftEnd);
+      flake.style.setProperty("--glitter-opacity", opacityVal);
+      flake.style.setProperty(
+        "--glitter-color",
+        palette[i % palette.length]
+      );
+
+      ambientGlitterLayerEl.appendChild(flake);
+      const lifeMs = Math.round(
+        (Number(durationSec) + Number(delaySec)) * 1000 + 250
+      );
+      window.setTimeout(() => {
+        if (flake.parentNode) flake.parentNode.removeChild(flake);
+      }, lifeMs);
+    }
+  }
+
+  function startAmbientGlitterLoop() {
+    if (ambientGlitterInterval !== null) return;
+    const prefersReducedMotion =
+      window.matchMedia &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (prefersReducedMotion) return;
+
+    ambientGlitterInitialTimer = window.setTimeout(() => {
+      ambientGlitterInitialTimer = null;
+      spawnAmbientGlitterPinch();
+    }, 900);
+
+    ambientGlitterInterval = window.setInterval(() => {
+      spawnAmbientGlitterPinch();
+    }, AMBIENT_GLITTER_INTERVAL_MS);
   }
 
   function stopGoldenShimmer() {
@@ -580,6 +725,43 @@
     shimmerRafId = window.requestAnimationFrame(frame);
   }
 
+  function triggerPhotoFrameGlint() {
+    const frame = els.photoFrame;
+    if (!frame) return;
+    const prefersReducedMotion =
+      window.matchMedia &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (prefersReducedMotion) return;
+
+    frame.classList.remove("is-glinting");
+    void frame.offsetWidth;
+    frame.classList.add("is-glinting");
+  }
+
+  function stopPhotoGlintLoop() {
+    if (photoGlintTimer !== null) {
+      window.clearInterval(photoGlintTimer);
+      photoGlintTimer = null;
+    }
+    if (els.photoFrame) {
+      els.photoFrame.classList.remove("is-glinting");
+    }
+  }
+
+  function startPhotoGlintLoop() {
+    stopPhotoGlintLoop();
+    const prefersReducedMotion =
+      window.matchMedia &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (prefersReducedMotion) return;
+
+    triggerPhotoFrameGlint();
+    photoGlintTimer = window.setInterval(() => {
+      if (!hasOpened || document.hidden) return;
+      triggerPhotoFrameGlint();
+    }, PHOTO_GLINT_INTERVAL_MS);
+  }
+
   function triggerOpeningHeroEffect() {
     const hero = document.querySelector(".story-hero");
     if (hero) {
@@ -588,6 +770,7 @@
       void hero.offsetWidth;
       hero.classList.add("is-opening-reveal");
     }
+    startPhotoGlintLoop();
     launchGoldenShimmer();
   }
 
@@ -788,6 +971,7 @@
   function replayEnvelope() {
     hasOpened = false;
     stopGentleAutoScroll();
+    stopPhotoGlintLoop();
     stopGoldenShimmer();
     const hero = document.querySelector(".story-hero");
     if (hero) {
@@ -1330,6 +1514,23 @@
     }
   }
 
+  function syncRsvpQuestionHeading(rawName) {
+    const cleaned = String(rawName || "")
+      .replace(/\s+/g, " ")
+      .trim();
+    if (els.rsvpGuestNameDisplay && els.rsvpQuestionSuffix) {
+      if (cleaned) {
+        els.rsvpGuestNameDisplay.textContent = cleaned;
+        els.rsvpGuestNameDisplay.hidden = false;
+        els.rsvpQuestionSuffix.textContent = ", bạn sẽ tham dự chứ?";
+      } else {
+        els.rsvpGuestNameDisplay.textContent = "";
+        els.rsvpGuestNameDisplay.hidden = true;
+        els.rsvpQuestionSuffix.textContent = "Bạn sẽ tham dự chứ?";
+      }
+    }
+  }
+
   function getSelectedRsvpStatus() {
     if (!els.rsvpForm) return "Chắc chắn đến";
     const checked = els.rsvpForm.querySelector(
@@ -1340,16 +1541,6 @@
 
   function isAttendingStatus(status) {
     return status !== DECLINE_STATUS;
-  }
-
-  function syncGuestsVisibility() {
-    if (!els.rsvpGuestsWrap || !els.rsvpGuests) return;
-    const attending = isAttendingStatus(getSelectedRsvpStatus());
-    els.rsvpGuestsWrap.hidden = !attending;
-    els.rsvpGuests.disabled = !attending;
-    if (attending) {
-      revealVisibleBlocks();
-    }
   }
 
   function loadRsvpStore() {
@@ -1414,11 +1605,6 @@
     const fragment = document.createDocumentFragment();
     fragment.appendChild(createSummaryRow("Khách mời", record.name));
     fragment.appendChild(createSummaryRow("Trạng thái", record.status));
-    if (attending && record.guests > 0) {
-      fragment.appendChild(
-        createSummaryRow("Số lượng", `${record.guests} người`)
-      );
-    }
     if (record.wish) {
       fragment.appendChild(createSummaryRow("Lời chúc", record.wish));
     }
@@ -1438,13 +1624,9 @@
       radio.checked = radio.value === record.status;
     });
 
-    if (els.rsvpGuests && record.guests >= 1 && record.guests <= 4) {
-      els.rsvpGuests.value = String(record.guests);
-    }
     if (els.rsvpWish) {
       els.rsvpWish.value = record.wish || "";
     }
-    syncGuestsVisibility();
   }
 
   async function submitRsvpPayload(payload) {
@@ -1487,8 +1669,11 @@
     event.preventDefault();
     if (!els.rsvpForm || !els.rsvpName || !els.rsvpSubmitBtn) return;
 
-    const name = els.rsvpName.value.replace(/\s+/g, " ").trim();
+    const name =
+      (els.rsvpName ? els.rsvpName.value : "").replace(/\s+/g, " ").trim() ||
+      currentGuestContext.rawTen;
     if (!name) {
+      if (els.rsvpNameField) els.rsvpNameField.hidden = false;
       els.rsvpName.classList.add("is-invalid");
       if (els.rsvpNameError) els.rsvpNameError.hidden = false;
       els.rsvpName.focus();
@@ -1501,9 +1686,7 @@
 
     const status = getSelectedRsvpStatus();
     const attending = isAttendingStatus(status);
-    const guests = attending
-      ? Number.parseInt(els.rsvpGuests ? els.rsvpGuests.value : "1", 10) || 1
-      : 0;
+    const guests = attending ? 1 : 0;
     const wish = els.rsvpWish ? els.rsvpWish.value.trim() : "";
 
     const payload = {
@@ -1538,15 +1721,11 @@
   function setupRsvpSection() {
     if (!els.rsvpForm) return;
 
-    const radios = els.rsvpForm.querySelectorAll('input[name="rsvpStatus"]');
-    radios.forEach((radio) => {
-      radio.addEventListener("change", syncGuestsVisibility);
-    });
-
     if (els.rsvpName) {
       els.rsvpName.addEventListener("input", () => {
         els.rsvpName.classList.remove("is-invalid");
         if (els.rsvpNameError) els.rsvpNameError.hidden = true;
+        syncRsvpQuestionHeading(els.rsvpName.value);
       });
     }
 
@@ -1561,8 +1740,6 @@
         revealVisibleBlocks();
       });
     }
-
-    syncGuestsVisibility();
 
     const saved = getSavedRsvpRecord();
     if (saved) {
@@ -1909,6 +2086,7 @@
     applyEventConfig();
     setupAvatarImage();
     setupBackgroundMusic();
+    startAmbientGlitterLoop();
     setupRsvpSection();
     setupWishMarquee();
     setupAlbumSection();
