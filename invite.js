@@ -4,9 +4,9 @@
 (function () {
   "use strict";
 
-  // >>> DÁN LINK GOOGLE APPS SCRIPT WEB APP CỦA BẠN VÀO ĐÂY <<<
+  // >>> LINK GOOGLE APPS SCRIPT WEB APP (ĐỒNG BỘ GOOGLE SHEETS RSVP) <<<
   const RSVP_ENDPOINT =
-    "https://script.google.com/macros/s/YOUR_GOOGLE_APPS_SCRIPT_WEB_APP_ID/exec";
+    "https://script.google.com/macros/s/AKfycbwtC3BNYKVK8h88GkNdQBclOTg9jBuP-Ftc3HhnYuoA75f27Bs2Xal68i_9j3oFrSss/exec";
 
   // >>> DÁN LINK ALBUM GOOGLE PHOTOS / GOOGLE DRIVE SAU BUỔI LỄ <<<
   const PHOTO_ALBUM_URL = "";
