@@ -105,6 +105,8 @@
   let hasOpened = false;
   let copyResetTimer = null;
   let musicManuallyMuted = false;
+  let shimmerRafId = null;
+  let shimmerCanvasEl = null;
   let currentWishes = [];
   let showAllWishes = false;
   const INITIAL_WISH_LIMIT = 4;
@@ -448,8 +450,148 @@
     });
   }
 
+  function stopGoldenShimmer() {
+    if (shimmerRafId !== null) {
+      window.cancelAnimationFrame(shimmerRafId);
+      shimmerRafId = null;
+    }
+    if (shimmerCanvasEl && shimmerCanvasEl.parentNode) {
+      shimmerCanvasEl.parentNode.removeChild(shimmerCanvasEl);
+    }
+    shimmerCanvasEl = null;
+  }
+
   /**
-   * Bắn pháo giấy nhẹ nhàng mang sắc xanh - vàng UTH
+   * Hiệu ứng nhũ vàng kim & hạt sáng lơ lửng nhẹ nhàng khi mở thiệp
+   * (thay thế pháo bông bắn nổ)
+   */
+  function launchGoldenShimmer() {
+    const prefersReducedMotion =
+      window.matchMedia &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (prefersReducedMotion) return;
+
+    stopGoldenShimmer();
+
+    const canvas = document.createElement("canvas");
+    canvas.setAttribute("aria-hidden", "true");
+    canvas.style.position = "fixed";
+    canvas.style.inset = "0";
+    canvas.style.width = "100%";
+    canvas.style.height = "100%";
+    canvas.style.pointerEvents = "none";
+    canvas.style.zIndex = "60";
+
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const width = window.innerWidth || document.documentElement.clientWidth || 390;
+    const height = window.innerHeight || document.documentElement.clientHeight || 844;
+    canvas.width = Math.round(width * dpr);
+    canvas.height = Math.round(height * dpr);
+
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    ctx.scale(dpr, dpr);
+    document.body.appendChild(canvas);
+    shimmerCanvasEl = canvas;
+
+    const palette = [
+      "rgba(212, 175, 55,",
+      "rgba(243, 229, 171,",
+      "rgba(198, 151, 40,",
+      "rgba(0, 64, 128,",
+    ];
+
+    const count = width < 640 ? 34 : 48;
+    const particles = [];
+    for (let i = 0; i < count; i += 1) {
+      const isOrb = i % 3 === 0;
+      particles.push({
+        x: Math.random() * width,
+        y: height * (0.02 + Math.random() * 0.6),
+        vx: (Math.random() - 0.5) * 20,
+        vy: isOrb ? 22 + Math.random() * 28 : 34 + Math.random() * 40,
+        size: isOrb ? 2.5 + Math.random() * 3.5 : 4.5 + Math.random() * 4.5,
+        tilt: Math.random() * Math.PI * 2,
+        tiltSpeed: (Math.random() - 0.5) * 2.8,
+        swayPhase: Math.random() * Math.PI * 2,
+        swayAmp: 12 + Math.random() * 20,
+        alpha: isOrb ? 0.52 + Math.random() * 0.28 : 0.72 + Math.random() * 0.24,
+        color: isOrb && i % 6 === 0 ? palette[3] : palette[i % 3],
+        isOrb,
+      });
+    }
+
+    const durationMs = 2900;
+    const fadeInMs = 360;
+    const fadeStartMs = 1900;
+    const startTime = performance.now();
+    let prevTime = startTime;
+
+    function frame(now) {
+      const elapsed = now - startTime;
+      const dt = Math.min((now - prevTime) / 1000, 0.05);
+      prevTime = now;
+
+      if (elapsed >= durationMs) {
+        stopGoldenShimmer();
+        return;
+      }
+
+      const fadeIn = elapsed < fadeInMs ? elapsed / fadeInMs : 1;
+      const fadeOut =
+        elapsed > fadeStartMs
+          ? Math.max(0, 1 - (elapsed - fadeStartMs) / (durationMs - fadeStartMs))
+          : 1;
+      const globalFade = Math.min(fadeIn, fadeOut);
+
+      ctx.clearRect(0, 0, width, height);
+
+      for (let i = 0; i < particles.length; i += 1) {
+        const p = particles[i];
+        p.swayPhase += dt * 2.1;
+        p.tilt += p.tiltSpeed * dt;
+        p.x += (p.vx + Math.sin(p.swayPhase) * p.swayAmp) * dt;
+        p.y += p.vy * dt;
+
+        const localAlpha = p.alpha * globalFade;
+        if (localAlpha <= 0.01) continue;
+
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        if (p.isOrb) {
+          ctx.beginPath();
+          ctx.arc(0, 0, p.size, 0, Math.PI * 2);
+          ctx.fillStyle = `${p.color} ${localAlpha.toFixed(3)})`;
+          ctx.fill();
+        } else {
+          ctx.rotate(p.tilt);
+          ctx.scale(Math.cos(p.tilt * 1.4), 1);
+          ctx.fillStyle = `${p.color} ${localAlpha.toFixed(3)})`;
+          ctx.fillRect(-p.size * 0.5, -p.size * 0.32, p.size, p.size * 0.64);
+        }
+        ctx.restore();
+      }
+
+      shimmerRafId = window.requestAnimationFrame(frame);
+    }
+
+    shimmerRafId = window.requestAnimationFrame(frame);
+  }
+
+  function triggerOpeningHeroEffect() {
+    const hero = document.querySelector(".story-hero");
+    if (hero) {
+      hero.classList.remove("is-opening-reveal");
+      // Force reflow để có thể phát lại hiệu ứng khi xem lại phong bì
+      void hero.offsetWidth;
+      hero.classList.add("is-opening-reveal");
+    }
+    launchGoldenShimmer();
+  }
+
+  /**
+   * Bắn pháo giấy nhẹ nhàng mang sắc xanh - vàng UTH (khi khách xác nhận RSVP tham dự)
    */
   function fireGraduationConfetti() {
     const prefersReducedMotion =
@@ -529,7 +671,7 @@
         overlay.classList.add("is-opened");
         overlay.setAttribute("aria-hidden", "true");
       }
-      fireGraduationConfetti();
+      triggerOpeningHeroEffect();
     }, 460);
   }
 
@@ -538,6 +680,11 @@
    */
   function replayEnvelope() {
     hasOpened = false;
+    stopGoldenShimmer();
+    const hero = document.querySelector(".story-hero");
+    if (hero) {
+      hero.classList.remove("is-opening-reveal");
+    }
     const overlay = els.envelopeOverlay;
     const card = els.mainCard;
 
