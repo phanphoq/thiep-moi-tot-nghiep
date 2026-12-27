@@ -668,6 +668,82 @@ body:not(.is-cover-locked) .invite-flow {
   box-shadow: 0 24px 48px -22px rgba(0, 35, 71, 0.36);
 }
 
+/* Champagne-gold specular light sweep when invitation opens */
+.photo-frame::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+  background: linear-gradient(
+    112deg,
+    transparent 24%,
+    rgba(255, 245, 200, 0.28) 46%,
+    rgba(255, 255, 255, 0.38) 50%,
+    rgba(255, 245, 200, 0.2) 54%,
+    transparent 76%
+  );
+  transform: translateX(-135%);
+  opacity: 0;
+}
+
+.story-hero.is-opening-reveal .photo-frame::after {
+  animation: goldFoilSweep 1.25s cubic-bezier(0.22, 1, 0.36, 1) 0.12s forwards;
+}
+
+.story-hero.is-opening-reveal .hero-intro-col > * {
+  animation: editorialRise 0.72s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.story-hero.is-opening-reveal .hero-intro-col > *:nth-child(2) {
+  animation-delay: 0.06s;
+}
+
+.story-hero.is-opening-reveal .hero-intro-col > *:nth-child(3) {
+  animation-delay: 0.12s;
+}
+
+.story-hero.is-opening-reveal .hero-intro-col > *:nth-child(4) {
+  animation-delay: 0.18s;
+}
+
+.story-hero.is-opening-reveal .hero-intro-col > *:nth-child(5) {
+  animation-delay: 0.22s;
+}
+
+.story-hero.is-opening-reveal .hero-intro-col > *:nth-child(6) {
+  animation-delay: 0.28s;
+}
+
+.story-hero.is-opening-reveal .hero-intro-col > *:nth-child(7) {
+  animation-delay: 0.34s;
+}
+
+@keyframes goldFoilSweep {
+  0% {
+    transform: translateX(-135%);
+    opacity: 0;
+  }
+  20% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateX(135%);
+    opacity: 0;
+  }
+}
+
+@keyframes editorialRise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
 @supports not (aspect-ratio: 3 / 4) {
   .photo-frame {
     height: 0;
