@@ -25,7 +25,7 @@
       rel="stylesheet"
     />
 
-    <link rel="stylesheet" href="style.css?v=20261228b" />
+    <link rel="stylesheet" href="style.css?v=20261228d" />
   </head>
 
   <body class="admin-page">
@@ -315,7 +315,67 @@
         </div>
       </section>
 
-      <!-- Card 3: Bảng lịch sử tạo link (localStorage) -->
+      <!-- Card 3: Quản lý & xóa dải tên / lời chúc đang chạy trên thiệp -->
+      <section class="admin-card" aria-labelledby="marquee-manager-heading">
+        <div class="section-heading">
+          <h2 id="marquee-manager-heading" class="section-title">
+            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path
+                d="M4 7h16M4 12h12M4 17h16"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+              />
+            </svg>
+            <span>Dải tên &amp; lời chúc đang chạy trên thiệp</span>
+          </h2>
+          <span id="marquee-count" class="history-badge">0 mục</span>
+        </div>
+
+        <p class="sheet-desc">
+          Hiển thị toàn bộ tên khách &amp; lời chúc đang chạy trên 5 dòng chữ mờ
+          của trang thiệp. Bạn có thể bấm <strong>Xóa</strong> từng dòng hoặc
+          dọn sạch toàn bộ dữ liệu test lưu trên trình duyệt này.
+        </p>
+
+        <div class="marquee-manager-toolbar">
+          <button
+            id="btn-refresh-marquee"
+            type="button"
+            class="btn-mini marquee-toolbar-btn"
+          >
+            Làm mới danh sách
+          </button>
+          <button
+            id="btn-clear-all-test"
+            type="button"
+            class="btn-ghost-danger"
+            disabled
+          >
+            Xóa sạch dữ liệu test (trình duyệt)
+          </button>
+        </div>
+
+        <div id="marquee-table-wrap" class="history-table-wrap" hidden>
+          <table class="history-table">
+            <thead>
+              <tr>
+                <th>Tên hiển thị</th>
+                <th>Lời chúc</th>
+                <th>Nguồn</th>
+                <th>Thao tác</th>
+              </tr>
+            </thead>
+            <tbody id="marquee-tbody"></tbody>
+          </table>
+        </div>
+
+        <div id="marquee-empty" class="history-empty">
+          Hiện chưa có tên hoặc lời chúc nào đang chạy trên dải chữ của thiệp.
+        </div>
+      </section>
+
+      <!-- Card 4: Bảng lịch sử tạo link (localStorage) -->
       <section class="admin-card" aria-labelledby="history-heading">
         <div class="section-heading">
           <h2 id="history-heading" class="section-title">
@@ -381,6 +441,7 @@
 
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-    <script src="tao-link.js?v=20261228b"></script>
+    <script src="config.js?v=20261228d"></script>
+    <script src="tao-link.js?v=20261228d"></script>
   </body>
 </html>

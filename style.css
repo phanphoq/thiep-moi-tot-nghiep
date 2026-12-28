@@ -2191,6 +2191,52 @@ select.field-control {
   }
 }
 
+.marquee-manager-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.marquee-toolbar-btn {
+  min-height: 42px;
+  padding: 8px 14px;
+  font-size: 13px;
+}
+
+.marquee-wish-cell {
+  font-size: 13px;
+  color: var(--uth-text);
+  max-width: 280px;
+  word-break: break-word;
+}
+
+.marquee-wish-empty {
+  color: var(--uth-text-muted);
+  font-style: italic;
+}
+
+.source-pill {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.source-pill-local {
+  background: var(--uth-blue-soft);
+  color: var(--uth-navy);
+}
+
+.source-pill-sheet {
+  background: #ecfdf5;
+  color: #166534;
+}
+
 /* History Section */
 .history-badge {
   display: inline-flex;

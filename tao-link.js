@@ -5,7 +5,16 @@
   "use strict";
 
   const STORAGE_KEY = "uth_grad_invite_history_v1";
+  const RSVP_STORAGE_KEY = "uth_grad_rsvp_v1";
+  const WISHES_STORAGE_KEY = "uth_grad_wishes_v1";
+  const INVITED_SEEN_STORAGE_KEY = "uth_grad_invited_seen_v1";
   const MAX_HISTORY_ITEMS = 200;
+
+  const config = window.GRADUATION_CONFIG || {};
+  const RSVP_ENDPOINT = config.rsvpEndpoint || "";
+  const RSVP_SHEET_URL =
+    config.rsvpSheetUrl ||
+    "https://docs.google.com/spreadsheets/d/1c1-VZ2_mDyQ5DJdwE3Jc_jJTHLL2lBANtufkiAW5Q7M/edit";
 
   const els = {
     linkForm: document.getElementById("link-form"),
@@ -18,6 +27,12 @@
     btnCopyAgain: document.getElementById("btn-copy-again"),
     btnOpenPreview: document.getElementById("btn-open-preview"),
     btnCopyZaloMsg: document.getElementById("btn-copy-zalo-msg"),
+    marqueeCount: document.getElementById("marquee-count"),
+    btnRefreshMarquee: document.getElementById("btn-refresh-marquee"),
+    btnClearAllTest: document.getElementById("btn-clear-all-test"),
+    marqueeTableWrap: document.getElementById("marquee-table-wrap"),
+    marqueeTbody: document.getElementById("marquee-tbody"),
+    marqueeEmpty: document.getElementById("marquee-empty"),
     historyCount: document.getElementById("history-count"),
     historySearch: document.getElementById("history-search"),
     btnClearHistory: document.getElementById("btn-clear-history"),
@@ -28,10 +43,13 @@
   };
 
   let historyItems = [];
+  let serverWishes = [];
   let lastGenerated = null;
   let toastTimer = null;
   let clearConfirmArmed = false;
   let clearConfirmTimer = null;
+  let clearAllTestArmed = false;
+  let clearAllTestTimer = null;
 
   /**
    * Hiển thị thông báo ngắn dạng toast
@@ -141,6 +159,339 @@
     } catch (_err) {
       // Bỏ qua an toàn nếu trình duyệt ở chế độ riêng tư chặn localStorage
     }
+  }
+
+  function normalizePersonName(rawName) {
+    return String(rawName || "")
+      .replace(/\s+/g, " ")
+      .trim();
+  }
+
+  function getPersonKey(rawName) {
+    return normalizePersonName(rawName).toLowerCase();
+  }
+
+  function readJsonStorage(key, fallback) {
+    try {
+      const raw = window.localStorage.getItem(key);
+      if (!raw) return fallback;
+      const parsed = JSON.parse(raw);
+      return parsed !== null && parsed !== undefined ? parsed : fallback;
+    } catch (_err) {
+      return fallback;
+    }
+  }
+
+  function writeJsonStorage(key, value) {
+    try {
+      window.localStorage.setItem(key, JSON.stringify(value));
+    } catch (_err) {
+      // Bỏ qua an toàn nếu trình duyệt chặn localStorage
+    }
+  }
+
+  /**
+   * Xóa 1 khách mời khỏi toàn bộ dữ liệu lưu cục bộ trên trình duyệt
+   * (lịch sử tạo link, danh sách đã xem, RSVP cục bộ, cache lời chúc)
+   */
+  function removePersonFromAllLocalStorage(rawName) {
+    const targetKey = getPersonKey(rawName);
+    if (!targetKey) return;
+
+    // 1) Lịch sử tạo link
+    historyItems = historyItems.filter(
+      (entry) => getPersonKey(entry && entry.ten) !== targetKey
+    );
+    saveHistory(historyItems);
+
+    // 2) Danh sách khách đã mở link ?ten=...
+    const seen = readJsonStorage(INVITED_SEEN_STORAGE_KEY, []);
+    if (Array.isArray(seen)) {
+      writeJsonStorage(
+        INVITED_SEEN_STORAGE_KEY,
+        seen.filter((name) => getPersonKey(name) !== targetKey)
+      );
+    }
+
+    // 3) Cache lời chúc
+    const wishes = readJsonStorage(WISHES_STORAGE_KEY, []);
+    if (Array.isArray(wishes)) {
+      writeJsonStorage(
+        WISHES_STORAGE_KEY,
+        wishes.filter((item) => getPersonKey(item && item.name) !== targetKey)
+      );
+    }
+
+    // 4) RSVP đã xác nhận lưu cục bộ
+    const rsvpStore = readJsonStorage(RSVP_STORAGE_KEY, {});
+    if (rsvpStore && typeof rsvpStore === "object" && !Array.isArray(rsvpStore)) {
+      const nextStore = {};
+      Object.keys(rsvpStore).forEach((storageKey) => {
+        const rec = rsvpStore[storageKey];
+        if (!rec || getPersonKey(rec.name) !== targetKey) {
+          nextStore[storageKey] = rec;
+        }
+      });
+      writeJsonStorage(RSVP_STORAGE_KEY, nextStore);
+    }
+  }
+
+  function collectMarqueeManagerItems() {
+    const map = new Map();
+
+    function upsert(rawName, rawWish, sourceTag) {
+      const name = normalizePersonName(rawName);
+      if (!name) return;
+      const key = getPersonKey(name);
+      const wish = normalizePersonName(rawWish);
+      let entry = map.get(key);
+      if (!entry) {
+        entry = {
+          key,
+          name,
+          wish: "",
+          inLocal: false,
+          inSheet: false,
+        };
+        map.set(key, entry);
+      }
+      entry.name = name;
+      if (wish) entry.wish = wish;
+      if (sourceTag === "sheet") entry.inSheet = true;
+      if (sourceTag === "local") entry.inLocal = true;
+    }
+
+    historyItems.forEach((item) => {
+      if (item && item.ten) upsert(item.ten, "", "local");
+    });
+
+    const seen = readJsonStorage(INVITED_SEEN_STORAGE_KEY, []);
+    if (Array.isArray(seen)) {
+      seen.forEach((name) => upsert(name, "", "local"));
+    }
+
+    const rsvpStore = readJsonStorage(RSVP_STORAGE_KEY, {});
+    if (rsvpStore && typeof rsvpStore === "object" && !Array.isArray(rsvpStore)) {
+      Object.keys(rsvpStore).forEach((k) => {
+        const rec = rsvpStore[k];
+        if (rec && rec.name) upsert(rec.name, rec.wish || "", "local");
+      });
+    }
+
+    const cachedWishes = readJsonStorage(WISHES_STORAGE_KEY, []);
+    if (Array.isArray(cachedWishes)) {
+      cachedWishes.forEach((item) => {
+        if (item && item.name) upsert(item.name, item.wish || "", "local");
+      });
+    }
+
+    serverWishes.forEach((item) => {
+      if (item && item.name) upsert(item.name, item.wish || "", "sheet");
+    });
+
+    return Array.from(map.values());
+  }
+
+  function renderMarqueeManager() {
+    if (!els.marqueeTbody || !els.marqueeTableWrap || !els.marqueeEmpty) return;
+
+    const items = collectMarqueeManagerItems();
+    const hasLocalItems = items.some((item) => item.inLocal);
+
+    if (els.marqueeCount) {
+      els.marqueeCount.textContent = `${items.length} mục`;
+    }
+    if (els.btnClearAllTest) {
+      els.btnClearAllTest.disabled = !hasLocalItems;
+    }
+
+    els.marqueeTbody.textContent = "";
+
+    if (items.length === 0) {
+      els.marqueeTableWrap.hidden = true;
+      els.marqueeEmpty.hidden = false;
+      return;
+    }
+
+    els.marqueeTableWrap.hidden = false;
+    els.marqueeEmpty.hidden = true;
+
+    const frag = document.createDocumentFragment();
+    items.forEach((item) => {
+      const tr = document.createElement("tr");
+
+      // Cột 1: Tên hiển thị
+      const tdName = document.createElement("td");
+      tdName.className = "history-guest-cell";
+      tdName.textContent = item.name;
+
+      // Cột 2: Lời chúc
+      const tdWish = document.createElement("td");
+      tdWish.className = "marquee-wish-cell";
+      if (item.wish) {
+        tdWish.textContent = item.wish;
+      } else {
+        const muted = document.createElement("span");
+        muted.className = "marquee-wish-empty";
+        muted.textContent = "Chỉ chạy tên khách mời";
+        tdWish.appendChild(muted);
+      }
+
+      // Cột 3: Nguồn
+      const tdSource = document.createElement("td");
+      if (item.inSheet) {
+        const sheetPill = document.createElement("span");
+        sheetPill.className = "source-pill source-pill-sheet";
+        sheetPill.textContent = "Google Sheets";
+        tdSource.appendChild(sheetPill);
+      }
+      if (item.inLocal) {
+        if (item.inSheet) tdSource.appendChild(document.createTextNode(" "));
+        const localPill = document.createElement("span");
+        localPill.className = "source-pill source-pill-local";
+        localPill.textContent = "Trình duyệt";
+        tdSource.appendChild(localPill);
+      }
+
+      // Cột 4: Thao tác
+      const tdActions = document.createElement("td");
+      const wrap = document.createElement("div");
+      wrap.className = "history-row-actions";
+
+      if (item.inLocal) {
+        const delBtn = createActionButton(
+          "Xóa",
+          "btn-mini btn-mini-delete",
+          () => {
+            removePersonFromAllLocalStorage(item.name);
+            renderHistory();
+            renderMarqueeManager();
+            showToast(
+              item.inSheet
+                ? `Đã xóa ${item.name} khỏi trình duyệt (vẫn còn dòng trên Google Sheets).`
+                : `Đã xóa ${item.name} khỏi dải chữ chạy trên thiệp!`
+            );
+          }
+        );
+        wrap.appendChild(delBtn);
+      }
+
+      if (item.inSheet) {
+        const sheetLink = document.createElement("a");
+        sheetLink.className = "btn-mini";
+        sheetLink.href = RSVP_SHEET_URL;
+        sheetLink.target = "_blank";
+        sheetLink.rel = "noopener noreferrer";
+        sheetLink.textContent = "Xóa ở Sheets";
+        wrap.appendChild(sheetLink);
+      }
+
+      tdActions.appendChild(wrap);
+      tr.appendChild(tdName);
+      tr.appendChild(tdWish);
+      tr.appendChild(tdSource);
+      tr.appendChild(tdActions);
+      frag.appendChild(tr);
+    });
+
+    els.marqueeTbody.appendChild(frag);
+  }
+
+  async function refreshServerWishes(showFeedback) {
+    if (!RSVP_ENDPOINT || RSVP_ENDPOINT.includes("YOUR_GOOGLE_APPS_SCRIPT")) {
+      renderMarqueeManager();
+      return;
+    }
+
+    if (els.btnRefreshMarquee) {
+      els.btnRefreshMarquee.disabled = true;
+      els.btnRefreshMarquee.textContent = "Đang đồng bộ...";
+    }
+
+    try {
+      const sep = RSVP_ENDPOINT.includes("?") ? "&" : "?";
+      const res = await fetch(`${RSVP_ENDPOINT}${sep}action=wishes`, {
+        method: "GET",
+      });
+      if (res.ok) {
+        const data = await res.json();
+        const list = Array.isArray(data)
+          ? data
+          : Array.isArray(data && data.wishes)
+            ? data.wishes
+            : [];
+        serverWishes = list;
+
+        // Dọn cache lời chúc cũ trên trình duyệt nếu đã bị xóa khỏi Google Sheets
+        const serverKeys = new Set(
+          list.map((w) => getPersonKey(w && w.name)).filter(Boolean)
+        );
+        const rsvpStore = readJsonStorage(RSVP_STORAGE_KEY, {});
+        const localRsvpKeys = new Set();
+        if (rsvpStore && typeof rsvpStore === "object" && !Array.isArray(rsvpStore)) {
+          Object.keys(rsvpStore).forEach((k) => {
+            const rec = rsvpStore[k];
+            if (rec && rec.name) localRsvpKeys.add(getPersonKey(rec.name));
+          });
+        }
+        const cachedWishes = readJsonStorage(WISHES_STORAGE_KEY, []);
+        if (Array.isArray(cachedWishes)) {
+          const cleaned = cachedWishes.filter((w) => {
+            const k = getPersonKey(w && w.name);
+            return k && (serverKeys.has(k) || localRsvpKeys.has(k));
+          });
+          writeJsonStorage(WISHES_STORAGE_KEY, cleaned);
+        }
+
+        if (showFeedback) {
+          showToast("Đã làm mới danh sách từ Google Sheets & trình duyệt!");
+        }
+      }
+    } catch (_err) {
+      if (showFeedback) {
+        showToast("Không tải được từ Google Sheets, đang hiện dữ liệu trên trình duyệt.");
+      }
+    } finally {
+      if (els.btnRefreshMarquee) {
+        els.btnRefreshMarquee.disabled = false;
+        els.btnRefreshMarquee.textContent = "Làm mới danh sách";
+      }
+      renderMarqueeManager();
+    }
+  }
+
+  function resetClearAllTestButton() {
+    clearAllTestArmed = false;
+    window.clearTimeout(clearAllTestTimer);
+    if (els.btnClearAllTest) {
+      els.btnClearAllTest.textContent = "Xóa sạch dữ liệu test (trình duyệt)";
+    }
+  }
+
+  function handleClearAllTest() {
+    if (!clearAllTestArmed) {
+      clearAllTestArmed = true;
+      if (els.btnClearAllTest) {
+        els.btnClearAllTest.textContent = "Bấm lại để xác nhận xóa sạch";
+      }
+      clearAllTestTimer = window.setTimeout(resetClearAllTestButton, 4000);
+      return;
+    }
+
+    historyItems = [];
+    try {
+      window.localStorage.removeItem(STORAGE_KEY);
+      window.localStorage.removeItem(RSVP_STORAGE_KEY);
+      window.localStorage.removeItem(WISHES_STORAGE_KEY);
+      window.localStorage.removeItem(INVITED_SEEN_STORAGE_KEY);
+    } catch (_err) {
+      // Bỏ qua nếu bị chặn localStorage
+    }
+    resetClearAllTestButton();
+    resetClearConfirmButton();
+    renderHistory();
+    renderMarqueeManager();
+    showToast("Đã xóa sạch toàn bộ dữ liệu test & lời chúc cũ trên trình duyệt!");
   }
 
   function formatTimestamp(isoString) {
@@ -301,10 +652,10 @@
         "Xóa",
         "btn-mini btn-mini-delete",
         () => {
-          historyItems = historyItems.filter((entry) => entry.id !== item.id);
-          saveHistory(historyItems);
+          removePersonFromAllLocalStorage(item.ten);
           renderHistory();
-          showToast(`Đã xóa link của ${item.ten}.`);
+          renderMarqueeManager();
+          showToast(`Đã xóa ${item.ten} khỏi lịch sử & dải chữ chạy.`);
         }
       );
 
@@ -348,6 +699,7 @@
 
     saveHistory(historyItems);
     renderHistory();
+    renderMarqueeManager();
   }
 
   /**
@@ -435,11 +787,14 @@
       return;
     }
 
+    const removedNames = historyItems.map((item) => item.ten);
     historyItems = [];
     saveHistory(historyItems);
+    removedNames.forEach((name) => removePersonFromAllLocalStorage(name));
     resetClearConfirmButton();
     renderHistory();
-    showToast("Đã xóa toàn bộ lịch sử tạo link.");
+    renderMarqueeManager();
+    showToast("Đã xóa toàn bộ lịch sử tạo link & tên tương ứng trên dải chữ.");
   }
 
   function bindEvents() {
@@ -472,13 +827,23 @@
     if (els.btnClearHistory) {
       els.btnClearHistory.addEventListener("click", handleClearHistory);
     }
+    if (els.btnRefreshMarquee) {
+      els.btnRefreshMarquee.addEventListener("click", () => {
+        refreshServerWishes(true);
+      });
+    }
+    if (els.btnClearAllTest) {
+      els.btnClearAllTest.addEventListener("click", handleClearAllTest);
+    }
   }
 
   function init() {
     historyItems = loadHistory();
     updateLivePreview();
     renderHistory();
+    renderMarqueeManager();
     bindEvents();
+    refreshServerWishes(false);
   }
 
   if (document.readyState === "loading") {

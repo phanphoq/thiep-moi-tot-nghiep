@@ -70,4 +70,10 @@ window.GRADUATION_CONFIG = {
   // Thời gian chờ ngẫu nhiên (giây) để mỗi người xuất hiện trở lại sau khi trôi hết màn hình (4 - 6 giây)
   wishMarqueeRepeatMinSec: 4,
   wishMarqueeRepeatMaxSec: 6,
+
+  // Liên kết đồng bộ RSVP (Google Apps Script Web App & bảng Google Sheets)
+  rsvpEndpoint:
+    "https://script.google.com/macros/s/AKfycbwtC3BNYKVK8h88GkNdQBclOTg9jBuP-Ftc3HhnYuoA75f27Bs2Xal68i_9j3oFrSss/exec",
+  rsvpSheetUrl:
+    "https://docs.google.com/spreadsheets/d/1c1-VZ2_mDyQ5DJdwE3Jc_jJTHLL2lBANtufkiAW5Q7M/edit",
 };

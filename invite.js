@@ -4,8 +4,11 @@
 (function () {
   "use strict";
 
+  const config = window.GRADUATION_CONFIG || {};
+
   // >>> LINK GOOGLE APPS SCRIPT WEB APP (ĐỒNG BỘ GOOGLE SHEETS RSVP) <<<
   const RSVP_ENDPOINT =
+    config.rsvpEndpoint ||
     "https://script.google.com/macros/s/AKfycbwtC3BNYKVK8h88GkNdQBclOTg9jBuP-Ftc3HhnYuoA75f27Bs2Xal68i_9j3oFrSss/exec";
 
   // >>> DÁN LINK ALBUM GOOGLE PHOTOS / GOOGLE DRIVE SAU BUỔI LỄ <<<
@@ -23,8 +26,6 @@
   const INVITED_SEEN_STORAGE_KEY = "uth_grad_invited_seen_v1";
   const DECLINE_STATUS = "Tiếc quá, mình bận";
   const DEFAULT_MUSIC_VOLUME = 0.45;
-
-  const config = window.GRADUATION_CONFIG || {};
 
   const els = {
     bgMusic: document.getElementById("bg-music"),
@@ -1528,6 +1529,24 @@
     });
   }
 
+  function removeMarqueePerson(id) {
+    const entry = marqueePool.get(id);
+    if (!entry) return;
+    if (entry.activeFinishTimer) {
+      window.clearTimeout(entry.activeFinishTimer);
+      entry.activeFinishTimer = null;
+    }
+    if (entry.activeEl && entry.activeEl.parentNode) {
+      entry.activeEl.parentNode.removeChild(entry.activeEl);
+    }
+    entry.activeEl = null;
+    marqueePool.delete(id);
+    marqueeQueueIds = marqueeQueueIds.filter((queuedId) => queuedId !== id);
+    if (marqueeQueueIds.length === 0 || marqueeCursor >= marqueeQueueIds.length) {
+      marqueeCursor = 0;
+    }
+  }
+
   async function setupWishMarquee() {
     if (!els.wishMarquee || !els.wishMarqueeLanes) return;
 
@@ -1549,16 +1568,73 @@
         ? data
         : Array.isArray(data && data.wishes)
           ? data.wishes
-          : [];
-      if (serverList.length > 0) {
-        serverList.forEach((item) => {
-          if (item && item.name) {
-            upsertMarqueePerson(item.name, item.wish || "");
-          }
+          : null;
+      if (!serverList) return;
+
+      const serverIds = new Set();
+      serverList.forEach((item) => {
+        if (item && item.name) {
+          const id = getGuestPersonId(item.name);
+          if (id) serverIds.add(id);
+        }
+      });
+
+      const localProtectedIds = new Set();
+      const localRsvpWishIds = new Set();
+
+      if (Array.isArray(config.invitedGuests)) {
+        config.invitedGuests.forEach((guest) => {
+          const n =
+            typeof guest === "string"
+              ? guest
+              : guest && (guest.name || guest.ten);
+          if (n) localProtectedIds.add(getGuestPersonId(n));
         });
-        saveMarqueeWishesToStorage();
-        refreshWishMarqueeStage(false);
       }
+
+      readJsonArrayFromStorage(INVITE_HISTORY_STORAGE_KEY).forEach((item) => {
+        if (item && item.ten) localProtectedIds.add(getGuestPersonId(item.ten));
+      });
+
+      readJsonArrayFromStorage(INVITED_SEEN_STORAGE_KEY).forEach((guestName) => {
+        if (guestName) localProtectedIds.add(getGuestPersonId(guestName));
+      });
+
+      const rsvpStore = loadRsvpStore();
+      Object.keys(rsvpStore).forEach((storageKey) => {
+        const record = rsvpStore[storageKey];
+        if (record && record.name) {
+          const rid = getGuestPersonId(record.name);
+          localProtectedIds.add(rid);
+          if (normalizeWishText(record.wish)) {
+            localRsvpWishIds.add(rid);
+          }
+        }
+      });
+
+      // Tự động dọn những mục từng cache từ Google Sheets nhưng nay đã bị xóa khỏi Sheets
+      Array.from(marqueePool.keys()).forEach((id) => {
+        if (!serverIds.has(id) && !localProtectedIds.has(id)) {
+          removeMarqueePerson(id);
+        } else if (!serverIds.has(id) && !localRsvpWishIds.has(id)) {
+          const entry = marqueePool.get(id);
+          if (entry && entry.wish) {
+            entry.wish = "";
+            if (entry.activeEl) {
+              renderFloatItemContent(entry.activeEl, entry);
+            }
+          }
+        }
+      });
+
+      serverList.forEach((item) => {
+        if (item && item.name) {
+          upsertMarqueePerson(item.name, item.wish || "");
+        }
+      });
+
+      saveMarqueeWishesToStorage();
+      refreshWishMarqueeStage(false);
     } catch (_err) {
       // Giữ danh sách khách mời & lời chúc cục bộ nếu mất kết nối
     }
