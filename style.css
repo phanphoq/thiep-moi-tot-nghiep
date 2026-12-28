@@ -731,6 +731,7 @@ body {
 
 .invite-flow {
   position: relative;
+  z-index: 1;
   width: 100%;
   max-width: 580px;
   margin: 0 auto;
@@ -747,16 +748,16 @@ body {
 
 body:not(.is-cover-locked) .invite-flow {
   opacity: 1;
-  transform: translate3d(0, 0, 0) scale(1);
+  transform: none;
   filter: none;
 }
 
-/* Fixed Stitch silk-wave & gold-thread backdrop (iOS Safari safe) */
-.invite-flow::before {
+/* Fixed Stitch silk-wave & gold-thread backdrop on full viewport (immune to .invite-flow transform) */
+body:not(.admin-page)::before {
   content: "";
   position: fixed;
   inset: 0;
-  z-index: -1;
+  z-index: 0;
   background: url("assets/bg-page.jpg") center center / cover no-repeat,
     var(--uth-bg);
   pointer-events: none;
