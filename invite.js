@@ -110,7 +110,7 @@
   let autoScrollActive = false;
   let autoScrollListenersBound = false;
   const AUTO_SCROLL_PX_PER_SEC = 20;
-  const AUTO_SCROLL_RESUME_DELAY_MS = 30000;
+  const AUTO_SCROLL_RESUME_DELAY_MS = 15000;
   const AUTO_SCROLL_STOP_EVENTS = [
     "pointerdown",
     "touchstart",
@@ -855,7 +855,7 @@
         return;
       }
 
-      // Dừng ngay nếu người dùng kéo thanh cuộn thủ công và hẹn bật lại sau 30s
+      // Dừng ngay nếu người dùng kéo thanh cuộn thủ công và hẹn bật lại sau 15s
       if (Math.abs((window.scrollY || 0) - autoScrollPos) > 16) {
         handleAutoScrollUserInterrupt();
         return;
