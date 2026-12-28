@@ -31,8 +31,8 @@
     bgMusic: document.getElementById("bg-music"),
     musicToggleBtn: document.getElementById("music-toggle-btn"),
     envelopeOverlay: document.getElementById("envelope-overlay"),
+    innerCardBtn: document.getElementById("inner-card-btn"),
     waxSealBtn: document.getElementById("wax-seal-btn"),
-    openInviteBtn: document.getElementById("open-invite-btn"),
     coverSchoolShort: document.getElementById("cover-school-short"),
     coverClassLabel: document.getElementById("cover-class-label"),
     waxSealMonogram: document.getElementById("wax-seal-monogram"),
@@ -90,6 +90,8 @@
   };
 
   let hasOpened = false;
+  let openTransitionFadeTimer = null;
+  let openTransitionFinishTimer = null;
   const copyResetTimers = new WeakMap();
   let musicManuallyMuted = false;
   let musicUnlockBound = false;
@@ -104,10 +106,11 @@
   const MUSIC_UNLOCK_EVENTS = ["pointerdown", "touchstart", "click", "keydown"];
   let autoScrollRafId = null;
   let autoScrollStartTimer = null;
+  let autoScrollResumeTimer = null;
   let autoScrollActive = false;
-  let autoScrollAborted = false;
   let autoScrollListenersBound = false;
   const AUTO_SCROLL_PX_PER_SEC = 20;
+  const AUTO_SCROLL_RESUME_DELAY_MS = 30000;
   const AUTO_SCROLL_STOP_EVENTS = [
     "pointerdown",
     "touchstart",
@@ -776,17 +779,36 @@
     launchGoldenShimmer();
   }
 
+  function isUserTypingInTextField() {
+    const active = document.activeElement;
+    if (!active || !active.tagName) return false;
+    const tag = String(active.tagName).toUpperCase();
+    if (tag === "TEXTAREA") return true;
+    if (tag === "INPUT") {
+      const type = String(active.type || "text").toLowerCase();
+      return (
+        type === "text" ||
+        type === "search" ||
+        type === "email" ||
+        type === "tel" ||
+        type === "url" ||
+        type === "number" ||
+        type === "password"
+      );
+    }
+    return false;
+  }
+
   function detachAutoScrollStopListeners() {
     if (!autoScrollListenersBound) return;
     autoScrollListenersBound = false;
     AUTO_SCROLL_STOP_EVENTS.forEach((evt) => {
-      window.removeEventListener(evt, stopGentleAutoScroll, true);
+      window.removeEventListener(evt, handleAutoScrollUserInterrupt, true);
     });
   }
 
-  function stopGentleAutoScroll() {
+  function pauseGentleAutoScroll() {
     autoScrollActive = false;
-    autoScrollAborted = true;
     document.documentElement.style.scrollBehavior = "";
     window.clearTimeout(autoScrollStartTimer);
     autoScrollStartTimer = null;
@@ -794,14 +816,111 @@
       window.cancelAnimationFrame(autoScrollRafId);
       autoScrollRafId = null;
     }
+  }
+
+  function stopGentleAutoScroll() {
+    pauseGentleAutoScroll();
+    window.clearTimeout(autoScrollResumeTimer);
+    autoScrollResumeTimer = null;
     detachAutoScrollStopListeners();
+  }
+
+  function startGentleAutoScrollLoop() {
+    const prefersReducedMotion =
+      window.matchMedia &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (prefersReducedMotion || !hasOpened || document.hidden) return;
+
+    const maxAtStart = Math.max(
+      0,
+      document.documentElement.scrollHeight - window.innerHeight
+    );
+    const startY = window.scrollY || 0;
+    if (maxAtStart - startY <= 4) {
+      pauseGentleAutoScroll();
+      return;
+    }
+
+    autoScrollActive = true;
+    document.documentElement.style.scrollBehavior = "auto";
+    let autoScrollPos = startY;
+    let lastTime = window.performance.now();
+    const rampStart = lastTime;
+
+    function step(now) {
+      if (!autoScrollActive || !hasOpened) return;
+      if (document.hidden) {
+        pauseGentleAutoScroll();
+        scheduleAutoScrollResume();
+        return;
+      }
+
+      // Dừng ngay nếu người dùng kéo thanh cuộn thủ công và hẹn bật lại sau 30s
+      if (Math.abs((window.scrollY || 0) - autoScrollPos) > 16) {
+        handleAutoScrollUserInterrupt();
+        return;
+      }
+
+      const dt = Math.min(0.05, Math.max(0, (now - lastTime) / 1000));
+      lastTime = now;
+
+      const ramp = Math.min(1, (now - rampStart) / 1600);
+      const ease = ramp * ramp * (3 - 2 * ramp);
+      autoScrollPos += AUTO_SCROLL_PX_PER_SEC * ease * dt;
+
+      const maxScroll = Math.max(
+        0,
+        document.documentElement.scrollHeight - window.innerHeight
+      );
+      if (autoScrollPos >= maxScroll) {
+        window.scrollTo(0, maxScroll);
+        pauseGentleAutoScroll();
+        return;
+      }
+
+      window.scrollTo(0, autoScrollPos);
+      autoScrollRafId = window.requestAnimationFrame(step);
+    }
+
+    autoScrollRafId = window.requestAnimationFrame(step);
+  }
+
+  function scheduleAutoScrollResume() {
+    window.clearTimeout(autoScrollResumeTimer);
+    autoScrollResumeTimer = null;
+
+    const prefersReducedMotion =
+      window.matchMedia &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (prefersReducedMotion || !hasOpened) return;
+
+    autoScrollResumeTimer = window.setTimeout(() => {
+      autoScrollResumeTimer = null;
+      if (!hasOpened) return;
+
+      const lightboxOpen = Boolean(
+        els.photoLightbox && !els.photoLightbox.hidden
+      );
+      if (document.hidden || lightboxOpen || isUserTypingInTextField()) {
+        scheduleAutoScrollResume();
+        return;
+      }
+
+      startGentleAutoScrollLoop();
+    }, AUTO_SCROLL_RESUME_DELAY_MS);
+  }
+
+  function handleAutoScrollUserInterrupt() {
+    if (!hasOpened) return;
+    pauseGentleAutoScroll();
+    scheduleAutoScrollResume();
   }
 
   function attachAutoScrollStopListeners() {
     if (autoScrollListenersBound) return;
     autoScrollListenersBound = true;
     AUTO_SCROLL_STOP_EVENTS.forEach((evt) => {
-      window.addEventListener(evt, stopGentleAutoScroll, {
+      window.addEventListener(evt, handleAutoScrollUserInterrupt, {
         capture: true,
         passive: true,
       });
@@ -812,65 +931,21 @@
     const prefersReducedMotion =
       window.matchMedia &&
       window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (prefersReducedMotion || autoScrollAborted || !hasOpened) return;
+    if (prefersReducedMotion || !hasOpened) return;
 
     attachAutoScrollStopListeners();
 
     window.clearTimeout(autoScrollStartTimer);
+    window.clearTimeout(autoScrollResumeTimer);
+    autoScrollResumeTimer = null;
     autoScrollStartTimer = window.setTimeout(() => {
       autoScrollStartTimer = null;
-      if (!hasOpened || autoScrollAborted || document.hidden) return;
-
-      const maxAtStart = Math.max(
-        0,
-        document.documentElement.scrollHeight - window.innerHeight
-      );
-      if (maxAtStart <= 4) {
-        stopGentleAutoScroll();
+      if (!hasOpened) return;
+      if (document.hidden) {
+        scheduleAutoScrollResume();
         return;
       }
-
-      autoScrollActive = true;
-      document.documentElement.style.scrollBehavior = "auto";
-      let autoScrollPos = window.scrollY || 0;
-      let lastTime = window.performance.now();
-      const rampStart = lastTime;
-
-      function step(now) {
-        if (!autoScrollActive || autoScrollAborted || !hasOpened) return;
-        if (document.hidden) {
-          stopGentleAutoScroll();
-          return;
-        }
-
-        // Dừng ngay nếu người dùng kéo thanh cuộn thủ công
-        if (Math.abs((window.scrollY || 0) - autoScrollPos) > 16) {
-          stopGentleAutoScroll();
-          return;
-        }
-
-        const dt = Math.min(0.05, Math.max(0, (now - lastTime) / 1000));
-        lastTime = now;
-
-        const ramp = Math.min(1, (now - rampStart) / 1600);
-        const ease = ramp * ramp * (3 - 2 * ramp);
-        autoScrollPos += AUTO_SCROLL_PX_PER_SEC * ease * dt;
-
-        const maxScroll = Math.max(
-          0,
-          document.documentElement.scrollHeight - window.innerHeight
-        );
-        if (autoScrollPos >= maxScroll) {
-          window.scrollTo(0, maxScroll);
-          stopGentleAutoScroll();
-          return;
-        }
-
-        window.scrollTo(0, autoScrollPos);
-        autoScrollRafId = window.requestAnimationFrame(step);
-      }
-
-      autoScrollRafId = window.requestAnimationFrame(step);
+      startGentleAutoScrollLoop();
     }, 1150);
   }
 
@@ -912,13 +987,20 @@
     }
   }
 
+  function clearOpenTransitionTimers() {
+    window.clearTimeout(openTransitionFadeTimer);
+    openTransitionFadeTimer = null;
+    window.clearTimeout(openTransitionFinishTimer);
+    openTransitionFinishTimer = null;
+  }
+
   /**
-   * Hiệu ứng mở phong bì chuyển sang thiệp chính & tự phát nhạc nền
+   * Hiệu ứng mở phong bì: tấm thiệp trắng sáng dịu & trượt lên -> màn sáng kem chuyển cảnh -> hiện thiệp chính
    */
   function openInvitation() {
     if (hasOpened) return;
+    clearOpenTransitionTimers();
     stopGentleAutoScroll();
-    autoScrollAborted = false;
     hasOpened = true;
 
     if (!musicManuallyMuted) {
@@ -941,21 +1023,32 @@
       overlay.inert = true;
     }
 
-    document.body.classList.remove("is-cover-locked");
+    // Giai đoạn 1 -> 2 (~380ms): ngay đỉnh ánh sáng chuyển cảnh, lộ dần thiệp chính và làm mờ dần phong bì
+    openTransitionFadeTimer = window.setTimeout(() => {
+      openTransitionFadeTimer = null;
+      if (!hasOpened) return;
 
-    if (card) {
-      card.inert = false;
-      card.classList.add("is-revealed");
-    }
+      document.body.classList.remove("is-cover-locked");
+      if (card) {
+        card.inert = false;
+        card.classList.add("is-revealed");
+      }
+      if (overlay) {
+        overlay.classList.add("is-fading-out");
+      }
 
-    window.scrollTo({ top: 0, behavior: "auto" });
-    window.requestAnimationFrame(() => {
       window.scrollTo({ top: 0, behavior: "auto" });
-    });
+      window.requestAnimationFrame(() => {
+        window.scrollTo({ top: 0, behavior: "auto" });
+      });
+      revealVisibleBlocks();
+    }, 380);
 
-    revealVisibleBlocks();
+    // Giai đoạn 3 (~920ms): hoàn tất chuyển cảnh, bật hiệu ứng ảnh & tự cuộn nhẹ
+    openTransitionFinishTimer = window.setTimeout(() => {
+      openTransitionFinishTimer = null;
+      if (!hasOpened) return;
 
-    window.setTimeout(() => {
       if (overlay) {
         overlay.classList.add("is-opened");
         overlay.setAttribute("aria-hidden", "true");
@@ -964,7 +1057,7 @@
       triggerOpeningHeroEffect();
       revealVisibleBlocks();
       scheduleGentleAutoScroll();
-    }, 460);
+    }, 920);
   }
 
   /**
@@ -972,6 +1065,7 @@
    */
   function replayEnvelope() {
     hasOpened = false;
+    clearOpenTransitionTimers();
     stopGentleAutoScroll();
     stopPhotoGlintLoop();
     stopGoldenShimmer();
@@ -992,7 +1086,7 @@
     if (overlay) {
       overlay.inert = false;
       overlay.removeAttribute("aria-hidden");
-      overlay.classList.remove("is-opened", "is-opening");
+      overlay.classList.remove("is-opened", "is-opening", "is-fading-out");
     }
     document.body.classList.add("is-cover-locked");
     window.scrollTo({ top: 0, behavior: "auto" });
@@ -1571,10 +1665,22 @@
           : null;
       if (!serverList) return;
 
+      const serverInvitedList = Array.isArray(data && data.invitedGuests)
+        ? data.invitedGuests
+        : [];
+
       const serverIds = new Set();
       serverList.forEach((item) => {
         if (item && item.name) {
           const id = getGuestPersonId(item.name);
+          if (id) serverIds.add(id);
+        }
+      });
+      serverInvitedList.forEach((item) => {
+        const guestName =
+          typeof item === "string" ? item : item && (item.name || item.ten);
+        if (guestName) {
+          const id = getGuestPersonId(guestName);
           if (id) serverIds.add(id);
         }
       });
@@ -1624,6 +1730,15 @@
               renderFloatItemContent(entry.activeEl, entry);
             }
           }
+        }
+      });
+
+      // Đồng bộ danh sách khách đã tạo link trên mọi trình duyệt (không đè lời chúc)
+      serverInvitedList.forEach((item) => {
+        const guestName =
+          typeof item === "string" ? item : item && (item.name || item.ten);
+        if (guestName) {
+          upsertMarqueePerson(guestName, "");
         }
       });
 
@@ -2187,8 +2302,8 @@
   }
 
   function bindEvents() {
-    if (els.openInviteBtn) {
-      els.openInviteBtn.addEventListener("click", openInvitation);
+    if (els.innerCardBtn) {
+      els.innerCardBtn.addEventListener("click", openInvitation);
     }
     if (els.waxSealBtn) {
       els.waxSealBtn.addEventListener("click", openInvitation);

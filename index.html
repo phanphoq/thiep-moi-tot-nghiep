@@ -41,7 +41,7 @@
       rel="stylesheet"
     />
 
-    <link rel="stylesheet" href="style.css?v=20261228d" />
+    <link rel="stylesheet" href="style.css?v=20261228g" />
   </head>
 
   <body class="is-cover-locked">
@@ -100,15 +100,24 @@
     >
       <div class="envelope-stage">
         <div class="envelope-shell">
-          <!-- Phần trên nắp phong bì -->
-          <div class="envelope-top-band">
-            <span id="cover-school-short" class="envelope-crest-text"
-              >ĐẠI HỌC GIAO THÔNG VẬN TẢI TP.HCM</span
-            >
-            <span id="cover-class-label" class="envelope-crest-sub"
-              >CLASS OF 2027</span
-            >
-          </div>
+          <!-- Tấm thiệp trắng phía trong phong bì: phát sáng nhẹ & bấm trực tiếp để mở -->
+          <button
+            id="inner-card-btn"
+            type="button"
+            class="envelope-inner-card-btn"
+            aria-label="Chạm vào tấm thiệp trắng bên trong để mở thiệp mời"
+          >
+            <span class="inner-card-glow" aria-hidden="true"></span>
+            <span class="inner-card-sheen" aria-hidden="true"></span>
+            <span class="envelope-top-band">
+              <span id="cover-school-short" class="envelope-crest-text"
+                >ĐẠI HỌC GIAO THÔNG VẬN TẢI TP.HCM</span
+              >
+              <span id="cover-class-label" class="envelope-crest-sub"
+                >CLASS OF 2027</span
+              >
+            </span>
+          </button>
 
           <!-- Vùng bấm trực tiếp lên dấu sáp vàng kim trên artwork -->
           <button
@@ -121,7 +130,7 @@
             <span class="wax-seal-year">UTH</span>
           </button>
 
-          <!-- Phần dưới phong bì: tên khách mời & nút mở thiệp -->
+          <!-- Phần dưới phong bì: tên khách mời & hướng dẫn chạm mở -->
           <div class="envelope-lower-panel">
             <div class="envelope-plaque">
               <div class="envelope-plaque-inner">
@@ -141,39 +150,15 @@
               </div>
             </div>
 
-            <div class="envelope-actions">
-              <button
-                id="open-invite-btn"
-                type="button"
-                class="btn-open-invite"
-              >
-                <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                  <path
-                    d="M3 8l9 6 9-6"
-                    stroke="currentColor"
-                    stroke-width="1.8"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                  />
-                  <rect
-                    x="3"
-                    y="5"
-                    width="18"
-                    height="14"
-                    rx="2.5"
-                    stroke="currentColor"
-                    stroke-width="1.8"
-                  />
-                </svg>
-                <span>Mở thiệp</span>
-              </button>
-              <p class="envelope-hint">
-                Chạm dấu sáp hoặc nút để mở thiệp
-              </p>
-            </div>
+            <p class="envelope-hint">
+              Chạm vào tấm thiệp phía trên để mở
+            </p>
           </div>
         </div>
       </div>
+
+      <!-- Màn sáng chuyển cảnh kem-vàng dịu khi mở thiệp -->
+      <div class="envelope-transition-veil" aria-hidden="true"></div>
     </div>
 
     <!-- ================================================================
@@ -747,11 +732,11 @@
     </div>
 
     <!-- Scripts -->
-    <script src="config.js?v=20261228d"></script>
+    <script src="config.js?v=20261228g"></script>
     <script
       src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.4/dist/confetti.browser.min.js"
       async
     ></script>
-    <script src="invite.js?v=20261228d"></script>
+    <script src="invite.js?v=20261228g"></script>
   </body>
 </html>

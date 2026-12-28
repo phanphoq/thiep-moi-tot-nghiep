@@ -25,7 +25,7 @@
       rel="stylesheet"
     />
 
-    <link rel="stylesheet" href="style.css?v=20261228d" />
+    <link rel="stylesheet" href="style.css?v=20261228g" />
   </head>
 
   <body class="admin-page">
@@ -397,7 +397,12 @@
             </svg>
             <span>Lịch sử đã tạo</span>
           </h2>
-          <span id="history-count" class="history-badge">0 khách</span>
+          <div class="history-heading-badges">
+            <span id="sync-status-badge" class="sync-status-badge"
+              >Đang đồng bộ...</span
+            >
+            <span id="history-count" class="history-badge">0 khách</span>
+          </div>
         </div>
 
         <div class="history-toolbar">
@@ -408,6 +413,13 @@
             placeholder="Tìm nhanh theo tên khách mời..."
             aria-label="Tìm trong lịch sử tạo link"
           />
+          <button
+            id="btn-sync-history"
+            type="button"
+            class="btn-mini marquee-toolbar-btn"
+          >
+            Đồng bộ
+          </button>
           <button
             id="btn-clear-history"
             type="button"
@@ -433,15 +445,15 @@
         </div>
 
         <div id="history-empty" class="history-empty">
-          Chưa có đường link nào được tạo trên trình duyệt này. Hãy nhập tên
-          khách mời ở trên để bắt đầu!
+          Chưa có đường link nào được tạo. Hãy nhập tên khách mời ở trên — mọi
+          link tạo ra sẽ tự động đồng bộ trên tất cả trình duyệt và thiết bị!
         </div>
       </section>
     </main>
 
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-    <script src="config.js?v=20261228d"></script>
-    <script src="tao-link.js?v=20261228d"></script>
+    <script src="config.js?v=20261228g"></script>
+    <script src="tao-link.js?v=20261228g"></script>
   </body>
 </html>

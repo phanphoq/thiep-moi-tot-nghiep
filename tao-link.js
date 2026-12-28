@@ -5,6 +5,7 @@
   "use strict";
 
   const STORAGE_KEY = "uth_grad_invite_history_v1";
+  const LINKS_CLOUD_MIGRATED_KEY = "uth_grad_links_cloud_migrated_v1";
   const RSVP_STORAGE_KEY = "uth_grad_rsvp_v1";
   const WISHES_STORAGE_KEY = "uth_grad_wishes_v1";
   const INVITED_SEEN_STORAGE_KEY = "uth_grad_invited_seen_v1";
@@ -33,6 +34,8 @@
     marqueeTableWrap: document.getElementById("marquee-table-wrap"),
     marqueeTbody: document.getElementById("marquee-tbody"),
     marqueeEmpty: document.getElementById("marquee-empty"),
+    syncStatusBadge: document.getElementById("sync-status-badge"),
+    btnSyncHistory: document.getElementById("btn-sync-history"),
     historyCount: document.getElementById("history-count"),
     historySearch: document.getElementById("history-search"),
     btnClearHistory: document.getElementById("btn-clear-history"),
@@ -50,6 +53,7 @@
   let clearConfirmTimer = null;
   let clearAllTestArmed = false;
   let clearAllTestTimer = null;
+  let cloudSyncInFlight = false;
 
   /**
    * Hiển thị thông báo ngắn dạng toast
@@ -187,6 +191,171 @@
       window.localStorage.setItem(key, JSON.stringify(value));
     } catch (_err) {
       // Bỏ qua an toàn nếu trình duyệt chặn localStorage
+    }
+  }
+
+  function isCloudEndpointReady() {
+    return (
+      Boolean(RSVP_ENDPOINT) &&
+      !RSVP_ENDPOINT.includes("YOUR_GOOGLE_APPS_SCRIPT") &&
+      !RSVP_ENDPOINT.includes("PASTE_YOUR")
+    );
+  }
+
+  function setSyncStatus(text, stateClass) {
+    if (!els.syncStatusBadge) return;
+    els.syncStatusBadge.textContent = text;
+    els.syncStatusBadge.classList.remove("is-synced", "is-error");
+    if (stateClass) {
+      els.syncStatusBadge.classList.add(stateClass);
+    }
+  }
+
+  function normalizeCloudLinkItem(raw) {
+    if (!raw) return null;
+    const xung = normalizePersonName(raw.xung) || "Thân mời";
+    const ten = normalizePersonName(raw.ten);
+    if (!ten) return null;
+    const rawUrl = String(raw.url || "").trim();
+    const isLocalUrl =
+      !rawUrl ||
+      rawUrl.startsWith("file://") ||
+      rawUrl.includes("127.0.0.1") ||
+      rawUrl.includes("localhost");
+    const runningOnLiveHost =
+      window.location.origin &&
+      window.location.origin !== "null" &&
+      !window.location.origin.includes("127.0.0.1") &&
+      !window.location.origin.includes("localhost");
+    const finalUrl =
+      isLocalUrl || runningOnLiveHost ? buildInviteUrl(xung, ten) : rawUrl;
+    return {
+      id:
+        String(raw.id || "").trim() ||
+        `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      xung,
+      ten,
+      url: finalUrl,
+      createdAt: raw.createdAt || new Date().toISOString(),
+    };
+  }
+
+  async function postCloudLinkAction(payload) {
+    if (!isCloudEndpointReady()) return null;
+    try {
+      const res = await fetch(RSVP_ENDPOINT, {
+        method: "POST",
+        headers: {
+          "Content-Type": "text/plain;charset=utf-8",
+        },
+        body: JSON.stringify(payload),
+      });
+      if (!res.ok) return null;
+      return await res.json();
+    } catch (_err) {
+      return null;
+    }
+  }
+
+  function applyCloudLinksList(rawLinks) {
+    const normalized = [];
+    const seenKeys = new Set();
+    (Array.isArray(rawLinks) ? rawLinks : []).forEach((item) => {
+      const clean = normalizeCloudLinkItem(item);
+      if (!clean) return;
+      const key = `${clean.xung.toLowerCase()}::${clean.ten.toLowerCase()}`;
+      if (seenKeys.has(key)) return;
+      seenKeys.add(key);
+      normalized.push(clean);
+    });
+    historyItems = normalized.slice(0, MAX_HISTORY_ITEMS);
+    saveHistory(historyItems);
+    renderHistory();
+    renderMarqueeManager();
+  }
+
+  /**
+   * Đồng bộ lịch sử tạo link 2 chiều với Google Sheets để dùng chung trên tất cả trình duyệt
+   */
+  async function syncLinksWithCloud(showFeedback) {
+    if (!isCloudEndpointReady()) {
+      setSyncStatus("Lưu cục bộ", "");
+      return;
+    }
+    if (cloudSyncInFlight) return;
+    cloudSyncInFlight = true;
+    setSyncStatus("Đang đồng bộ...", "");
+    if (els.btnSyncHistory) els.btnSyncHistory.disabled = true;
+
+    try {
+      const sep = RSVP_ENDPOINT.includes("?") ? "&" : "?";
+      const res = await fetch(`${RSVP_ENDPOINT}${sep}action=links`, {
+        method: "GET",
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      if (!data || !Array.isArray(data.links)) {
+        throw new Error("API chưa hỗ trợ action=links");
+      }
+
+      const alreadyMigrated =
+        window.localStorage.getItem(LINKS_CLOUD_MIGRATED_KEY) === "1";
+
+      // Lần đầu nâng cấp: tự đẩy các link đã tạo sẵn trên trình duyệt này lên Google Sheets
+      if (!alreadyMigrated && historyItems.length > 0) {
+        const cloudKeys = new Set(
+          data.links.map(
+            (item) =>
+              `${normalizePersonName(item.xung).toLowerCase()}::${normalizePersonName(item.ten).toLowerCase()}`
+          )
+        );
+        const missingLocal = historyItems.filter(
+          (item) =>
+            !cloudKeys.has(
+              `${normalizePersonName(item.xung).toLowerCase()}::${normalizePersonName(item.ten).toLowerCase()}`
+            )
+        );
+        if (missingLocal.length > 0) {
+          const uploadRes = await postCloudLinkAction({
+            action: "syncLinks",
+            links: missingLocal.map((item) => ({
+              id: item.id,
+              xung: item.xung,
+              ten: item.ten,
+              url: item.url,
+              createdAt: item.createdAt,
+            })),
+          });
+          if (uploadRes && Array.isArray(uploadRes.links)) {
+            applyCloudLinksList(uploadRes.links);
+            try {
+              window.localStorage.setItem(LINKS_CLOUD_MIGRATED_KEY, "1");
+            } catch (_err) {}
+            setSyncStatus("Đã đồng bộ mọi trình duyệt ✓", "is-synced");
+            if (showFeedback) {
+              showToast("Đã đồng bộ tất cả link lên đám mây!");
+            }
+            return;
+          }
+        }
+      }
+
+      applyCloudLinksList(data.links);
+      try {
+        window.localStorage.setItem(LINKS_CLOUD_MIGRATED_KEY, "1");
+      } catch (_err) {}
+      setSyncStatus("Đã đồng bộ mọi trình duyệt ✓", "is-synced");
+      if (showFeedback) {
+        showToast(`Đã đồng bộ ${historyItems.length} link từ đám mây!`);
+      }
+    } catch (_err) {
+      setSyncStatus("Chưa kết nối đám mây", "is-error");
+      if (showFeedback) {
+        showToast("Không đồng bộ được lúc này, đang dùng bản lưu trên trình duyệt.");
+      }
+    } finally {
+      cloudSyncInFlight = false;
+      if (els.btnSyncHistory) els.btnSyncHistory.disabled = false;
     }
   }
 
@@ -366,10 +535,14 @@
             removePersonFromAllLocalStorage(item.name);
             renderHistory();
             renderMarqueeManager();
+            postCloudLinkAction({
+              action: "deleteLink",
+              ten: item.name,
+            });
             showToast(
               item.inSheet
-                ? `Đã xóa ${item.name} khỏi trình duyệt (vẫn còn dòng trên Google Sheets).`
-                : `Đã xóa ${item.name} khỏi dải chữ chạy trên thiệp!`
+                ? `Đã xóa ${item.name} khỏi danh sách link (dòng RSVP vẫn còn trên Google Sheets).`
+                : `Đã xóa ${item.name} khỏi tất cả trình duyệt & dải chữ chạy!`
             );
           }
         );
@@ -484,6 +657,7 @@
       window.localStorage.removeItem(RSVP_STORAGE_KEY);
       window.localStorage.removeItem(WISHES_STORAGE_KEY);
       window.localStorage.removeItem(INVITED_SEEN_STORAGE_KEY);
+      window.localStorage.setItem(LINKS_CLOUD_MIGRATED_KEY, "1");
     } catch (_err) {
       // Bỏ qua nếu bị chặn localStorage
     }
@@ -491,7 +665,12 @@
     resetClearConfirmButton();
     renderHistory();
     renderMarqueeManager();
-    showToast("Đã xóa sạch toàn bộ dữ liệu test & lời chúc cũ trên trình duyệt!");
+    postCloudLinkAction({ action: "clearLinks" }).then((res) => {
+      if (res && res.status === "ok") {
+        setSyncStatus("Đã đồng bộ mọi trình duyệt ✓", "is-synced");
+      }
+    });
+    showToast("Đã xóa sạch toàn bộ dữ liệu test & đồng bộ trên mọi trình duyệt!");
   }
 
   function formatTimestamp(isoString) {
@@ -655,7 +834,17 @@
           removePersonFromAllLocalStorage(item.ten);
           renderHistory();
           renderMarqueeManager();
-          showToast(`Đã xóa ${item.ten} khỏi lịch sử & dải chữ chạy.`);
+          setSyncStatus("Đang đồng bộ...", "");
+          postCloudLinkAction({
+            action: "deleteLink",
+            id: item.id,
+            ten: item.ten,
+          }).then((res) => {
+            if (res && res.status === "ok") {
+              setSyncStatus("Đã đồng bộ mọi trình duyệt ✓", "is-synced");
+            }
+          });
+          showToast(`Đã xóa ${item.ten} trên tất cả trình duyệt.`);
         }
       );
 
@@ -685,13 +874,14 @@
         normalizedKey
     );
 
-    historyItems.unshift({
+    const newRecord = {
       id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
       xung,
       ten,
       url,
       createdAt: new Date().toISOString(),
-    });
+    };
+    historyItems.unshift(newRecord);
 
     if (historyItems.length > MAX_HISTORY_ITEMS) {
       historyItems = historyItems.slice(0, MAX_HISTORY_ITEMS);
@@ -700,6 +890,27 @@
     saveHistory(historyItems);
     renderHistory();
     renderMarqueeManager();
+
+    if (isCloudEndpointReady()) {
+      setSyncStatus("Đang đồng bộ...", "");
+      postCloudLinkAction({
+        action: "saveLink",
+        id: newRecord.id,
+        xung: newRecord.xung,
+        ten: newRecord.ten,
+        url: newRecord.url,
+        createdAt: newRecord.createdAt,
+      }).then((res) => {
+        if (res && res.status === "ok") {
+          try {
+            window.localStorage.setItem(LINKS_CLOUD_MIGRATED_KEY, "1");
+          } catch (_err) {}
+          setSyncStatus("Đã đồng bộ mọi trình duyệt ✓", "is-synced");
+        } else {
+          setSyncStatus("Lưu cục bộ (chưa đồng bộ)", "is-error");
+        }
+      });
+    }
   }
 
   /**
@@ -794,7 +1005,13 @@
     resetClearConfirmButton();
     renderHistory();
     renderMarqueeManager();
-    showToast("Đã xóa toàn bộ lịch sử tạo link & tên tương ứng trên dải chữ.");
+    setSyncStatus("Đang đồng bộ...", "");
+    postCloudLinkAction({ action: "clearLinks" }).then((res) => {
+      if (res && res.status === "ok") {
+        setSyncStatus("Đã đồng bộ mọi trình duyệt ✓", "is-synced");
+      }
+    });
+    showToast("Đã xóa toàn bộ lịch sử tạo link trên tất cả trình duyệt.");
   }
 
   function bindEvents() {
@@ -827,14 +1044,27 @@
     if (els.btnClearHistory) {
       els.btnClearHistory.addEventListener("click", handleClearHistory);
     }
+    if (els.btnSyncHistory) {
+      els.btnSyncHistory.addEventListener("click", () => {
+        syncLinksWithCloud(true);
+        refreshServerWishes(false);
+      });
+    }
     if (els.btnRefreshMarquee) {
       els.btnRefreshMarquee.addEventListener("click", () => {
+        syncLinksWithCloud(false);
         refreshServerWishes(true);
       });
     }
     if (els.btnClearAllTest) {
       els.btnClearAllTest.addEventListener("click", handleClearAllTest);
     }
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden) {
+        syncLinksWithCloud(false);
+        refreshServerWishes(false);
+      }
+    });
   }
 
   function init() {
@@ -843,6 +1073,7 @@
     renderHistory();
     renderMarqueeManager();
     bindEvents();
+    syncLinksWithCloud(false);
     refreshServerWishes(false);
   }
 
